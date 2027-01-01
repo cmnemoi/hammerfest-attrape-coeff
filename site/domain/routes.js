@@ -1,27 +1,7 @@
 import { COSTS, ROLLS_TO_KILL, SECONDS_TO_KILL, secondsPerBomb } from "./costs.js";
-import { Dice, advance, advanceBy, faceShown } from "./dice.js";
-import { enterLevel } from "./entry.js";
+import { advance, advanceBy, faceShown } from "./dice.js";
 import { ROLLS_OF_A_FALL } from "./level.js";
-import { usualStateAfterTheStars } from "./stars.js";
-
-const LAST_LEVEL = 6;
-
-/**
- * How long we stay in a level before we kill its last enemy. The number of rolls of a stage is never sure,
- * because of the frames of the stars: we keep a few bombs to spare.
- */
-export const PACES = {
-  /** In the level where we are, once its stars are over. */
-  now: { seconds: 0, falls: 0, spare: 0 },
-  /** Before the stars and before any letter: it leaves the most time for the bombs. */
-  fast: { seconds: 0, falls: 0, spare: 0 },
-  /** Until the second letter: the stars roll the dice for us, then the letter tells where they are. */
-  stars: { seconds: 20, falls: 2, spare: 10 },
-};
-/** The stars begin after 8 seconds: a person who tried could not kill two enemies before. */
-const MOST_ENEMIES_IN_A_HURRY = 1;
-const SPARE_PER_ENEMY = 4;
-const SECONDS_BETWEEN_LEVELS = 4;
+import { LAST_LEVEL, SECONDS_BETWEEN_LEVELS, SPARE_PER_ENEMY, bombsBeforeTheFireball, bombsUntil, clearingsOf, enter } from "./stages.js";
 
 const BOMB_CHOICES = 3;
 
@@ -40,9 +20,6 @@ const LETTERS_IN_A_LIFE = 6;
 const MOST_DEATHS_IN_A_LEVEL = 4;
 /** Nobody knows exactly how many bombs exploded before a death: the last ones make up for it. */
 const SPARE_AFTER_A_DEATH = 12;
-
-/** It takes 60 seconds with 3 lives, and 52 with 6. Nobody plays exactly as quickly as we think. */
-const SECONDS_BEFORE_THE_FIREBALL = 49;
 
 /** Igor does not survive the fireball here: he can throw bombs until it reaches him. */
 const SECONDS_BEFORE_A_DEATH = 58;
@@ -191,53 +168,6 @@ function routesThroughTheNextLevel(clearing, game) {
 function bombsToTry(most) {
   const tries = Array.from({ length: BOMB_CHOICES + 1 }, (_, choice) => Math.round((choice * most) / BOMB_CHOICES));
   return [...new Set(tries)];
-}
-
-function enter(level, state, { levels, stock }) {
-  const dice = new Dice(state);
-  enterLevel(dice, levels[level], stock);
-  return dice.state;
-}
-
-/**
- * Where the dice are when the enemies of a level are dead. Nobody hurries twice in a row: no letter would have verified
- * the count of two fights.
- */
-function clearingsOf({ level, enemies }, afterTheEntry, exit, game) {
-  const paces = exit.isVerified && enemies <= MOST_ENEMIES_IN_A_HURRY ? ["fast", "stars"] : ["stars"];
-  return paces.map((pace) => {
-    const seconds = PACES[pace].seconds + enemies * SECONDS_TO_KILL;
-    const state = advanceBy(stateAfterTheWait(afterTheEntry, pace), enemies * ROLLS_TO_KILL);
-    return {
-      ...exit,
-      state,
-      rolls: exit.rolls + rollsBetween(exit.state, state),
-      spare: PACES[pace].spare + enemies * SPARE_PER_ENEMY,
-      seconds: exit.seconds + seconds,
-      isVerified: pace === "stars",
-      stage: { level, pace },
-      calmBombs: bombsBeforeTheFireball(seconds, game),
-    };
-  });
-}
-
-function bombsBeforeTheFireball(secondsInTheLevel, game) {
-  return bombsUntil(SECONDS_BEFORE_THE_FIREBALL, secondsInTheLevel, game);
-}
-
-function bombsUntil(secondsAtTheEnd, secondsInTheLevel, { secondsPerBomb }) {
-  return Math.max(0, Math.floor((secondsAtTheEnd - secondsInTheLevel) / secondsPerBomb));
-}
-
-function stateAfterTheWait(afterTheEntry, pace) {
-  if (pace === "fast") return afterTheEntry;
-  return advanceBy(usualStateAfterTheStars(afterTheEntry), (PACES[pace].falls - 1) * ROLLS_OF_A_FALL);
-}
-
-function rollsBetween(start, end) {
-  let rolls = 0;
-  for (let state = start; state !== end; state = advance(state)) rolls++;
-  return rolls;
 }
 
 function winnersOf(draw, rarities) {
