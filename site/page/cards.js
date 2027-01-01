@@ -82,8 +82,9 @@ export const CARDS = {
     ];
   },
 
-  choose: ({ groups }, _situation, guide) => [
+  choose: ({ groups }, { target }, guide) => [
     title("Quel objet veux-tu ?"),
+    ...(target ? [warning(`${nameOf({ id: target.object })} n'est plus à portée. Choisis-en un autre.`)] : []),
     hint("Reste en pause et prends ton temps. Ceux-là sont à portée, avec tout ce qu'il faut faire pour les avoir."),
     ...targetsOf(groups, guide),
     quiet("Aucun, je passe au niveau suivant", () => guide.answer("aucun objet choisi", { type: "passing" })),

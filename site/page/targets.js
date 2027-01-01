@@ -9,8 +9,8 @@ const GROUPS = {
   effects: { heading: "Coeff 5 à effet" },
   points: { heading: "Coeff 5 à points" },
   lamp: {
-    heading: "D'abord la lampe noire",
-    advice: "Igor pose 4 bombes de plus à la fois, jusqu'à sa prochaine mort. Le niveau d'après me recale, puis tu choisis dans une liste plus longue.",
+    heading: "Un détour par la lampe noire",
+    advice: "Avec elle, Igor pose 4 bombes de plus à la fois, jusqu'à sa prochaine mort. C'est surtout utile si tu ne veux pas perdre de vie : tu auras ensuite deux fois plus de choix.",
   },
 };
 
