@@ -15,6 +15,8 @@ A web page, written with an AI agent, that helps you get a rare object in
   of coefficient 5 or 6 appears before level 7.
 - In simulated games, with the mistakes of a player and 6 lives to lose, about one
   game out of two gave such an object.
+- In the advanced mode, you choose the precise object in a list, and the page tells
+  you what it takes to reach it.
 
 [Try it](https://attrape-coeff.cmnemoi.com), and read
 [how to play with it](docs/choose-an-object.md). The page is in French.
@@ -34,6 +36,7 @@ To watch a program play the whole game, see
 ## Documentation
 
 - [Choose the next rare object](docs/choose-an-object.md) in a game that you play
+- [Choose the precise object](docs/choose-the-precise-object.md), in the advanced mode
 - [Put the tool online](docs/put-online.md)
 - [Check the tool in the real game](docs/check-in-the-real-game.md) with a robot
 - [Commands and files](docs/commands-and-files.md)

@@ -31,6 +31,8 @@ Once a level is clear, no letter falls any more. Only bombs roll the dice then.
 
 With two bombs at once, 30 of them explode in 25 seconds. The quest "Les constellations" gives the second bomb. Without it, a bomb takes about 1.6 seconds, from its fuse of 1.4 seconds. The tool counts on 1 and 1.7 seconds, because a person is a little slower than a robot.
 
+With the black lamp, Igor throws 6 bombs at once, or 5 without this quest. A robot then exploded 27 of them in 10 seconds, and each one still rolled the dice once. The tool counts on 0.5 seconds. Igor keeps the lamp from a level to the next one, and loses it when he dies.
+
 ## What a frozen enemy rolls
 
 A bomb lifts the enemy that it freezes by 8 pixels, for 9 frames. What happens next makes the difference. We counted the rolls frame by frame in level 2:

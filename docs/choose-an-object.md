@@ -2,6 +2,8 @@
 
 This guide shows how to make an object of coefficient 5 appear before level 7, in a game that you play yourself. You need no mod: the tool only asks what you see.
 
+To choose the object yourself, [use the advanced mode](choose-the-precise-object.md).
+
 The tool gives one order or asks one question at a time. Do what the card says, then click its large button. Use "Il s'est passé autre chose" only when something else happened.
 
 ## Prepare the game
