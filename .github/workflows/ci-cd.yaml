@@ -42,6 +42,30 @@ jobs:
       - run: docker run --detach --publish 8000:8000 attrape-coeff
       - run: curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8000/ | grep "Attrape-coeff"
 
+  lab:
+    name: Test the lab with the source of the game
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: cmnemoi/hammerfest-tas-ai
+          ref: f7708fcad70994f451af58ade42dcd1eb3a3564a
+          path: hammerfest-tas-ai
+          submodules: recursive
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+        with:
+          install: false
+      - run: mise exec uv@0.14.0 -- uv run --no-project --python 3.14 --with pytest==9.2.0 pytest lab
+        env:
+          PYTHONPATH: hammerfest-tas-ai/simulator:hammerfest-tas-ai/tas:hammerfest-tas-ai/hammerfest-tas/src
+
   push-image:
     name: Push the image
     needs: [test, image]

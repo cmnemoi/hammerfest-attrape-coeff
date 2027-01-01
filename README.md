@@ -50,8 +50,9 @@ npm test
 
 - To add a step, add its card in `site/page/cards.js`.
 - To add something that rolls the dice, add its cost in `site/domain/costs.js`.
-- `site/domain/catalogue.js` comes from the files of the game: nobody writes it by hand.
-- `advise.js` is the tool without its page, for a robot that plays the real game and checks the promises. It reads one JSON list of events per line.
+- `site/domain/catalogue.js` comes from the files of the game: `lab/write_catalogue.py` writes it.
+- [`lab/`](lab/README.md) links the tool to the real game: a robot plays it and checks the promises.
+- `advise.js` is the tool without its page, for this robot. It reads one JSON list of events per line.
 
 ## Who made what
 
