@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm --volume "$PWD:/tool:ro" --workdir /tool node:22-alpine npm test
+
+  image:
+    name: Build the image, and open the page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag attrape-coeff .
+      - run: docker run --detach --publish 8000:8000 attrape-coeff
+      - run: curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8000/ | grep "Attrape-coeff"
