@@ -32,6 +32,23 @@ export function statesAfterTheStars(afterTheEntry, firstCell, level, { isStrict 
   return weighted;
 }
 
+/** The same when Igor takes the effect object: it stops sparkling, and nobody knows at which frame. */
+export function statesAfterTheEffectIsTaken(afterTheEntry, firstCell, level) {
+  const withTheLetter = (state) => [advanceBy(state, ROLLS_OF_A_FALL), chanceOfAClick(firstCell, level, state)];
+  const takenBeforeTheLetter = statesOfEachFrame(afterTheEntry, FRAMES_BEFORE_THE_LETTER).map(withTheLetter);
+  const takenAfterIt = [...whileSparkling(afterTheEntry, FRAMES_BEFORE_THE_LETTER, DOUBT_BEFORE_THE_LETTER)].flatMap(([beforeTheLetter, chance]) => {
+    const [afterTheLetter, chanceOfTheLetter] = withTheLetter(beforeTheLetter);
+    return statesOfEachFrame(afterTheLetter, FRAMES_AFTER_THE_LETTER).map((state) => [state, chance * chanceOfTheLetter]);
+  });
+  return [...takenBeforeTheLetter, ...takenAfterIt];
+}
+
+function statesOfEachFrame(start, frames) {
+  const states = [start];
+  while (states.length < frames) states.push(sparkle(states.at(-1), 1));
+  return states;
+}
+
 /** How many times a level rolls the dice from its entry to the end of its stars, with the letter that falls among them. */
 export function rollsUntilTheEndOfTheStars(afterTheEntry) {
   const weighted = [];

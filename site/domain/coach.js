@@ -1,3 +1,5 @@
+import { BLACK_LAMP } from "./costs.js";
+import { groupsOfTargets, routeToTheTarget } from "./hunt.js";
 import { isBlind } from "./journey.js";
 import { planRoutes } from "./routes.js";
 
@@ -18,6 +20,7 @@ const LEAST_CERTAINTY_FOR_A_LETTER = 0.05;
  * - `die`: explode about some `bombs` far from the enemies, then let the fireball kill Igor, who gets one more minute here
  * - `leave` after some `bombs`, to follow the `route`, if there is one
  * - `promise`: the `object` must appear now. Then `won`
+ * - `choose` one object of the `groups`, and `take` the `object` that makes the next ones easier, when `game.picksTheObject`
  * - `wait` for the search, or `over` when no object can appear any more
  */
 export function nextStep(situation, game) {
@@ -27,12 +30,15 @@ export function nextStep(situation, game) {
   const object = isBlind(situation) ? null : promisedBy(situation, { stock, wanted });
   if (object) return { kind: "promise", object };
   if (level > LAST_LEVEL) return { kind: "over" };
+  if (game.picksTheObject && mustTakeTheLamp(situation)) return { kind: "take", object: stock.effects.candidates.find(({ id }) => id === BLACK_LAMP) };
 
   const route = situation.isSure ? routeToFollow(situation, game) : null;
   const isHurried = enemies > 0 && canHurry(situation) && route?.stages[0].pace === "fast";
   const question = enemies === 0 || isHurried ? null : nextQuestion(situation, asksForPlaces);
   if (question) return { ...question, route };
   if (mustWaitForTheSearch(situation)) return { kind: "wait" };
+  const groups = game.picksTheObject && canChoose(situation) && !route ? groupsOfTargets(situation, game) : [];
+  if (groups.some(({ offers }) => offers.length > 0)) return { kind: "choose", groups };
   if (isHopeless(situation, route)) return { kind: "over" };
   if (route?.deaths > 0) return { kind: "die", bombs: route.stages[0].bombs, enemies, route };
   if (enemies === 0) return { kind: "leave", bombs: route?.stages[0].bombs ?? 0, route };
@@ -88,7 +94,18 @@ function promisedBy({ phase, promise, expected, isSure, falls }, { stock, wanted
   return drawn.find(({ rarity }) => wanted.rarities.includes(rarity)) ?? null;
 }
 
+function mustTakeTheLamp({ level, phase, isSure, falls, expected, promise, effectObject, hasTheLamp }) {
+  const isHere = phase === "arrived" && isSure && falls.length === 0 && promise !== "broken" && expected.effect === BLACK_LAMP;
+  return isHere && effectObject === "untouched" && !hasTheLamp && level < LAST_LEVEL;
+}
+
+/** Before the stars are over, nobody knows how far the objects are. */
+function canChoose({ isSure, isPassing, phase, enemies }) {
+  return isSure && !isPassing && (phase === "following" || enemies === 0);
+}
+
 function routeToFollow(situation, game) {
+  if (game.picksTheObject) return situation.target && canChoose(situation) ? routeToTheTarget(situation, game) : null;
   const [best] = planRoutes({ ...situation, hasJustArrived: situation.phase === "arrived" && situation.enemies > 0, canHurry: canHurry(situation), livesToLose: (game.livesToLose ?? 0) - (situation.livesLost ?? 0) }, game);
   return best ?? null;
 }

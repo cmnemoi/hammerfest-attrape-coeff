@@ -7,11 +7,11 @@ import { enterLevel } from "../site/domain/entry.js";
 import { Journey } from "../site/domain/journey.js";
 import { ROLLS_OF_A_FALL } from "../site/domain/level.js";
 import { keyOf, scan } from "../site/domain/scan.js";
-import { usualStateAfterTheStars } from "../site/domain/stars.js";
 import { beside, completeStock, levels } from "./games.js";
 
 const AROUND = 2000;
 const FRAMES_BEFORE_A_LETTER = 80;
+const FRAMES_AFTER_A_LETTER = 240;
 const wanted = { kinds: ["effects", "points"], rarities: [5, 6] };
 
 const CAREFUL = { click: (cell) => cell, tell: (fight) => fight };
@@ -23,8 +23,8 @@ export const BRAVE = { ...PRECISE, livesToLose: 1 };
 export const CLUMSY = { click: (cell, level) => beside(cell, level) ?? cell, tell: (fight) => ({ ...fight, bombs: 0 }) };
 
 export class Player {
-  constructor(state, { click, tell, asksForPlaces = false, livesToLose = 0 } = CAREFUL, level = 2) {
-    this.game = { levels, stock: completeStock, findings: new Map(), asksForPlaces, livesToLose };
+  constructor(state, { click, tell, asksForPlaces = false, livesToLose = 0, picksTheObject = false } = CAREFUL, level = 2) {
+    this.game = { levels, stock: completeStock, findings: new Map(), asksForPlaces, livesToLose, picksTheObject };
     this.habits = { click, tell };
     this.journey = Journey.at(level, this.game);
     this.level = level;
@@ -38,6 +38,7 @@ export class Player {
     this.state = dice.state;
     this.stateAfterTheEntry = dice.state;
     this.lettersSeen = 0;
+    this.framesOfStars = { beforeALetter: FRAMES_BEFORE_A_LETTER, afterIt: FRAMES_AFTER_A_LETTER };
   }
 
   get step() {
@@ -128,11 +129,18 @@ export class Player {
 
   #watchesALetter() {
     this.lettersSeen++;
-    if (this.lettersSeen === 2) this.state = usualStateAfterTheStars(this.afterTheEntry);
-    if (this.lettersSeen === 1) this.afterTheEntry = this.state;
-    const state = this.lettersSeen === 1 ? sparkle(this.state, FRAMES_BEFORE_A_LETTER) : this.state;
-    if (this.lettersSeen > 1) this.state = advanceBy(state, ROLLS_OF_A_FALL);
+    const { beforeALetter, afterIt } = this.framesOfStars;
+    const isAmongTheStars = this.lettersSeen === 1;
+    const state = isAmongTheStars ? sparkle(this.state, beforeALetter) : this.state;
+    const afterTheLetter = advanceBy(state, ROLLS_OF_A_FALL);
+    this.state = isAmongTheStars ? sparkle(afterTheLetter, afterIt) : afterTheLetter;
     return levels[this.level].landingFrom(state);
+  }
+
+  /** It stops sparkling a second after the first letter. */
+  takesTheEffectObject() {
+    this.framesOfStars.afterIt = 40;
+    return this.tells({ type: "effectTaken", object: this.drawn.effect });
   }
 
   #waitsForTheSecondLetter() {

@@ -9,7 +9,7 @@ export const FIRST_LEVEL = 2;
 /** A game saved by an older version tells its events in another way. */
 const VERSION = 6;
 const RARITIES = [5, 6];
-const KINDS = { effects: ["effects"], everything: ["effects", "points"] };
+const KINDS = { effects: ["effects"], everything: ["effects", "points"], precise: ["effects", "points"] };
 /** `missingQuests` is null until the player tells them, and `livesToLose` until they want to keep some lives. */
 const DEFAULT_CHOICES = { kinds: "everything", missingQuests: null, livesToLose: null, asksForPlaces: true };
 const DEAF = { stepChanged() {}, learned() {}, searchMoved() {} };
@@ -67,6 +67,11 @@ export class Guide {
 
   get kinds() {
     return this.#game.kinds;
+  }
+
+  /** The advanced mode. */
+  get picksTheObject() {
+    return this.kinds === "precise";
   }
 
   get asksForPlaces() {
@@ -177,6 +182,8 @@ export class Guide {
       levels: this.#levels,
       stock: this.stock,
       wanted: { kinds: KINDS[this.kinds], rarities: RARITIES },
+      /** The player chooses among the objects that are within reach, instead of taking the easiest one. */
+      picksTheObject: this.picksTheObject,
       missingQuests: this.missingQuests,
       livesToLose: this.#game.keepsTheirLives ? 0 : this.livesToLose,
       asksForPlaces: this.asksForPlaces,

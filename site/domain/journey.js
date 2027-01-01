@@ -1,11 +1,11 @@
 import { Chances } from "./chances.js";
 import { chanceOfARoughClick } from "./clicks.js";
-import { COSTS, SECONDS_TO_KILL, SLIPS, aboutBombs, secondsPerBomb } from "./costs.js";
+import { BLACK_LAMP, COSTS, SECONDS_TO_KILL, SLIPS, aboutBombs, secondsPerBomb } from "./costs.js";
 import { Dice, advanceBy } from "./dice.js";
 import { agrees, enterLevel, glanceAt } from "./entry.js";
 import { ROLLS_OF_A_FALL } from "./level.js";
 import { keyOf, requestFor, requestThroughTwoLevels } from "./scan.js";
-import { statesAfterTheStars } from "./stars.js";
+import { statesAfterTheEffectIsTaken, statesAfterTheStars } from "./stars.js";
 
 /** From there, we act as if the likeliest state was the right one. */
 const SURE = 0.75;
@@ -40,6 +40,9 @@ const BOREDOM_BETWEEN_LETTERS = Chances.among([[0, 9], [1, 1]]);
  * `late` when the stars begin before the enemies are dead: anything that the player saw in the level says it too.
  * `clearedEarly` when the enemies died before the letters. `aboutBombs` with a count that is not exact. And each of COSTS, for what rolls the dice.
  *
+ * `target` with the object that the player chose, and `passing` when they want none of this level. They stay until the next choice.
+ * `effectTaken` with the effect object that Igor took: it stops sparkling. `effectLeft` when the player does not want it.
+ *
  * `doubleKill` when one bomb killed two enemies: the next level then has two different letters, and other draws.
  *
  * `game.findings` has the chances that the searches found, by the key of their request. `game.asksForPlaces` when the
@@ -55,15 +58,26 @@ export class Journey {
   }
 
   static at(firstLevel, game) {
-    return new Journey([], startAt(firstLevel, game), game);
+    return new Journey([], { ...startAt(firstLevel, game), ...carriedThrough([]) }, game);
   }
 
   with(event) {
     const events = [...this.events, event];
-    const livesLost = events.filter(({ type }) => type === "deathWithTheFireball").length;
     const situation = searched(after(this.situation, event, this.#game), this.#game);
-    return new Journey(events, { ...situation, livesLost }, this.#game);
+    return new Journey(events, { ...situation, ...carriedThrough(events) }, this.#game);
   }
+}
+
+/** What stays from a level to the next one. */
+function carriedThrough(events) {
+  const isADeath = ({ type }) => type === "deathWithTheFireball";
+  const isALamp = ({ type, object }) => type === "effectTaken" && object === BLACK_LAMP;
+  const lastChoice = events.findLast(({ type }) => type === "target" || type === "won");
+  return {
+    livesLost: events.filter(isADeath).length,
+    hasTheLamp: events.findLastIndex(isALamp) > events.findLastIndex(isADeath),
+    target: lastChoice?.target ?? null,
+  };
 }
 
 function startAt(level, { levels }) {
@@ -72,6 +86,9 @@ function startAt(level, { levels }) {
     enemies: levels[level].enemies,
     falls: [],
     isLate: false,
+    isPassing: false,
+    /** What Igor did with the effect object: "untouched", "taken", or "left" when the player does not want it. */
+    effectObject: "untouched",
     sighting: NOTHING_SEEN,
     asked: [],
     promise: "open",
@@ -129,6 +146,10 @@ const CHANGES = {
   won: (situation) => ({ ...situation, promise: "kept" }),
   onward: (situation) => ({ ...situation, promise: "celebrated" }),
   denied: (situation) => ({ ...situation, promise: "broken", isSure: false }),
+  target: (situation) => ({ ...situation, isPassing: false }),
+  passing: (situation) => ({ ...situation, isPassing: true }),
+  effectTaken: (situation) => ({ ...situation, effectObject: "taken" }),
+  effectLeft: (situation) => ({ ...situation, effectObject: "left" }),
   doubleKill: (situation) => ({ ...situation, isNextLevelStrange: true }),
   deathWithTheFireball: (situation, _event, game) => afterADeath(situation, game),
   aboutBombs: (situation, { count }, game) => afterAboutSomeBombs(situation, count, game),
@@ -145,7 +166,7 @@ function onlyRolls(situation, { type }, game) {
 }
 
 function afterRolls(situation, type, { missingQuests = [] }) {
-  const secondsTaken = { bomb: secondsPerBomb(missingQuests), death: SECONDS_TO_KILL };
+  const secondsTaken = { bomb: secondsPerBomb(missingQuests, situation.hasTheLamp), death: SECONDS_TO_KILL };
   return located({
     ...situation,
     enemies: type === "death" ? Math.max(0, situation.enemies - 1) : situation.enemies,
@@ -156,7 +177,7 @@ function afterRolls(situation, type, { missingQuests = [] }) {
 }
 
 function afterAboutSomeBombs(situation, count, { missingQuests = [] }) {
-  const secondsInTheLevel = situation.secondsInTheLevel + count * secondsPerBomb(missingQuests);
+  const secondsInTheLevel = situation.secondsInTheLevel + count * secondsPerBomb(missingQuests, situation.hasTheLamp);
   return located({ ...situation, rolled: situation.rolled.plus(aboutBombs(count)), secondsInTheLevel });
 }
 
@@ -226,7 +247,8 @@ function* whereTheDiceCanBe(start, { until, since, chance }, chanceOfTheClick) {
 
 function throughTheStars(situation, level) {
   const [firstCell, nextCell] = situation.falls;
-  const dice = chancesAfter(situation.arrivals).then((state) => statesAfterTheStars(state, firstCell, level));
+  const statesAfter = situation.effectObject === "taken" ? statesAfterTheEffectIsTaken : statesAfterTheStars;
+  const dice = chancesAfter(situation.arrivals).then((state) => statesAfter(state, firstCell, level));
   return followed({ ...situation, dice, expected: null }, nextCell, level);
 }
 

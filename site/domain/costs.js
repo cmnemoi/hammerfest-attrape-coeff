@@ -32,11 +32,17 @@ export const SLIPS = Chances.among([
 /** To kill an enemy: a bomb freezes it, then it dies at the bottom of the level. */
 export const ROLLS_TO_KILL = COSTS.bomb.rolls + COSTS.death.rolls;
 
+/** An effect object: with it, Igor throws 4 more bombs at once. It stays from a level to the next one, until he dies. */
+export const BLACK_LAMP = 5;
+/** A robot that walked at random needed 0.37 seconds per bomb. */
+const SECONDS_PER_BOMB_WITH_THE_LAMP = 0.5;
+
 /**
  * The fuse of a bomb burns for 1.4 seconds. A robot needs 1.6 seconds per bomb, or 0.85 with two bombs at once, and a
  * person a little more.
  */
-export function secondsPerBomb(missingQuests) {
+export function secondsPerBomb(missingQuests, hasTheLamp = false) {
+  if (hasTheLamp) return SECONDS_PER_BOMB_WITH_THE_LAMP;
   return hasASecondBomb(missingQuests) ? 1 : 1.7;
 }
 

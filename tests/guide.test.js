@@ -161,3 +161,11 @@ test("a link that nobody can follow, and a text that is not a profile, are two t
   assert.deepEqual(reader.trouble, { player: null });
   assert.ok(!guide.knowsTheQuests);
 });
+
+test("only the advanced mode lets the player choose their object, and it stays for the next game", async () => {
+  const table = new Table().withQuests();
+  assert.equal(table.guide.picksTheObject, false);
+  table.guide.choose({ kinds: "precise" });
+  table.guide.startAgain();
+  assert.equal(table.guide.picksTheObject, true);
+});

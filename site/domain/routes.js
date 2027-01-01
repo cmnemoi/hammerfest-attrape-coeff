@@ -18,11 +18,11 @@ const FARTHEST_ROLL = 6000;
 /** Where the objects are drawn, from the first roll of an entry. */
 const ROLLS_UNTIL_DRAWN = { effects: 3, points: 5 };
 
-/** The numbers of rolls after which entering a level gives a wanted object. */
-export function findRareEntries(state, farthest, stock, { kinds, rarities }) {
+/** The numbers of rolls after which entering a level gives a wanted object. `objects` are wanted whatever their rarity. */
+export function findRareEntries(state, farthest, stock, { kinds, rarities, objects = [] }) {
   const searched = kinds.map((kind) => ({
     draw: stock[kind],
-    winners: winnersOf(stock[kind], rarities),
+    winners: winnersOf(stock[kind], ({ id, rarity }) => rarities.includes(rarity) || objects.includes(id)),
     reached: advanceBy(state, ROLLS_UNTIL_DRAWN[kind]),
   }));
   const entries = [];
@@ -129,8 +129,8 @@ function bombsToTry(most) {
   return [...new Set(tries)];
 }
 
-function winnersOf(draw, rarities) {
+function winnersOf(draw, isWanted) {
   return draw.candidates
-    .filter(({ rarity }) => rarities.includes(rarity))
+    .filter(isWanted)
     .map((object) => ({ ...draw.placesOf(object.id), object }));
 }
