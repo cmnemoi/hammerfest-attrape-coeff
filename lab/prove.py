@@ -1,8 +1,9 @@
 """Proves that the tool works: a robot plays the real game, tells the tool only what the screen shows, and follows its advice.
 
-python lab/prove.py GAME... (needs setup, a few minutes per game)
+python lab/prove.py [--choose] GAME... (needs setup, a few minutes per game)
 
-A GAME is any number: it chooses the seed of the dice.
+A GAME is any number: it chooses the seed of the dice. With --choose, the robot picks its object as in the advanced mode:
+it takes the black lamp first, when it can.
 
 The robot kills the enemy of level 2 with real bombs. In the next levels it throws them out of the level at once.
 """
@@ -43,7 +44,9 @@ IGOR = f"{GAME}::lists::4::0"
 ENEMIES = f"{GAME}::lists::16"
 ENEMY = f"{ENEMIES}::0"
 MOST_ENEMIES = 2
-BOMBS_AT_ONCE = 4
+BOMBS_AT_ONCE = 6
+"""With the black lamp."""
+BLACK_LAMP = 5
 WATCHED_BY_THE_ROBOT = WATCHED | {
     "level": f"{GAME}::world::currentId",
     "igor_is_dying": f"{IGOR}::fl_kill",
@@ -69,6 +72,7 @@ FRAMES_TO_SEE_THE_POINTS = 520
 FRAMES_PER_SECOND = 40
 FRAMES_BEFORE_THE_FIREBALL = 52 * FRAMES_PER_SECOND
 FRAMES_PER_BOMB = 34
+FRAMES_PER_BOMB_WITH_THE_LAMP = 20
 SAFE_PLACES = {3: (60, 175), 6: (330, 395)}
 """In level 3, the points object appears where Igor arrives. In level 6, Igor throws blue bombs once he has gone through
 the ray, and a blue bomb never rolls the dice."""
@@ -112,8 +116,8 @@ class Adviser:
 
 
 @contextmanager
-def an_adviser() -> Iterator[Adviser]:
-    with subprocess.Popen(ADVISER, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
+def an_adviser(options: list[str]) -> Iterator[Adviser]:
+    with subprocess.Popen([*ADVISER, *options], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True) as process:
         yield Adviser(process)
         process.stdin.close()
 
@@ -131,6 +135,7 @@ class Robot:
         self._now = start
         self._chance = chance
         self._pictures_here: list[Picture] = []
+        self._has_the_lamp = False
         self._arrive()
 
     def follow_the_advice(self) -> bool | None:
@@ -143,6 +148,8 @@ class Robot:
             "kill": self._kill_everyone,
             "die": self._die_with_the_fireball,
             "leave": self._leave_after_the_bombs,
+            "choose": self._choose_an_object,
+            "take": self._take_the_lamp,
         }
         self._adviser.tell()
         while (step := self._adviser.answer["step"])["kind"] in ways_to_do:
@@ -152,6 +159,29 @@ class Robot:
             print(f"  {step['kind']}")
             return None
         return self._shows(step["object"])
+
+    def _choose_an_object(self, step: dict) -> None:
+        """The robot cannot dodge the fireball, and prefers the lamp, then the shortest way."""
+        offers = [offer for group in step["groups"] for offer in group["offers"] if offer["route"]["isCalm"]]
+        if not offers:
+            self._adviser.tell({"type": "passing"})
+            return
+        chosen = min(offers, key=lambda offer: (offer["object"]["id"] != BLACK_LAMP, offer["route"]["seconds"]))
+        route = chosen["route"]
+        print(f"  {len(offers)} objects within reach, the robot chooses {chosen['object']['name']}")
+        print(f"  {route['bombsInAll']} bombs and {route['deathsInAll']} deaths, {chosen['rolls']} rolls away")
+        self._adviser.tell({"type": "target", "target": chosen["target"]})
+
+    def _take_the_lamp(self, _step: dict) -> None:
+        while not (lamps := [seen for seen in objects_shown(self._now.picture, "special") if seen["id"] == BLACK_LAMP]):
+            self._stay_in_a_safe_place()
+            self._send_the_enemies_away()
+            self._play(STEPS_ON_THE_SPOT)
+        self._now = self._game.call(self._now, f"{IGOR}::moveTo", lamps[0]["x"], lamps[0]["y"])
+        while any(seen["id"] == BLACK_LAMP for seen in objects_shown(self._now.picture, "special")):
+            self._play(STEPS_ON_THE_SPOT)
+        self._has_the_lamp = True
+        self._adviser.tell({"type": "effectTaken", "object": BLACK_LAMP})
 
     def _tell_the_effect(self, _step: dict) -> None:
         self._wait_until(FRAMES_TO_SEE_THE_EFFECT)
@@ -287,6 +317,7 @@ class Robot:
             self._send_the_enemies_away()
             self._play(STEPS_ON_THE_SPOT)
         self._last_death = self._now.picture["frame"]
+        self._has_the_lamp = False
         print(f"  Igor died {(self._last_death - self._arrival) / FRAMES_PER_SECOND:.0f} seconds after his entry")
         told = max(0, exploded + self._chance.randint(-MOST_BOMBS_MISCOUNTED, MOST_BOMBS_MISCOUNTED))
         print(f"  {exploded} bombs exploded, and the robot tells {told}")
@@ -309,7 +340,7 @@ class Robot:
 
     def _bombs_before_the_fireball(self) -> int:
         frames_left = max(self._arrival, self._last_death) + FRAMES_BEFORE_THE_FIREBALL - self._now.picture["frame"]
-        return max(0, int(frames_left // FRAMES_PER_BOMB))
+        return max(0, int(frames_left // (FRAMES_PER_BOMB_WITH_THE_LAMP if self._has_the_lamp else FRAMES_PER_BOMB)))
 
     def _leave(self) -> None:
         self._now = self._game.call(self._now, f"{IGOR}::moveTo", *EXIT)
@@ -377,11 +408,14 @@ def _in_words(step: dict) -> str:
     return " ".join(str(step[part]) for part in ("kind", "number", "bombs") if part in step)
 
 
-def prove(number: int) -> bool | None:
+def prove(number: int, options: list[str]) -> bool | None:
     """Tells if the object of the tool appears. Nothing when no route leads to an object before level 7."""
     files = prepare_in_low_detail()
     time = TIME_OF_A_GAME + 1_234_567 * number
-    with RealGame(files, watched=WATCHED_BY_THE_ROBOT, time_of_the_first_roll=time) as game, an_adviser() as adviser:
+    with (
+        RealGame(files, watched=WATCHED_BY_THE_ROBOT, time_of_the_first_roll=time) as game,
+        an_adviser(options) as adviser,
+    ):
         beginning = game.play(game.beginning, [Hold("", FRAMES_BEFORE_THE_GAME)]).end
         arrival = game.call(beginning, f"{GAME}::goto", FIRST_LEVEL)
         try:
@@ -395,6 +429,7 @@ def prove(number: int) -> bool | None:
 
 
 if __name__ == "__main__":
-    for number in map(int, sys.argv[1:]):
+    options = [word for word in sys.argv[1:] if word.startswith("--")]
+    for number in map(int, sys.argv[1 + len(options) :]):
         print(f"game {number}", flush=True)
-        prove(number)
+        prove(number, options)

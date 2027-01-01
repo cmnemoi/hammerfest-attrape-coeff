@@ -19,7 +19,8 @@ const WANTED = { kinds: ["effects", "points"], rarities: [5, 6] };
 
 const levels = levelsOf(catalogue);
 const game = { levels, stock: Stock.ofEveryQuest(), findings: new Map(), livesToLose: livesAtTheStart([]) };
-const rules = { ...game, wanted: WANTED };
+/** node advise.js --choose: the robot picks its object, as in the advanced mode. */
+const rules = { ...game, wanted: WANTED, picksTheObject: process.argv.includes("--choose") };
 
 function startWorker() {
   const worker = new Worker(new URL(import.meta.url));

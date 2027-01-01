@@ -12,6 +12,7 @@
 | `mise run test` | Tests the tool and its server | |
 | `mise run test:lab` | Compares the catalogue of the tool with the source of the game | ✓ |
 | `mise run prove NUMBER...` | Plays one game per number with the robot | ✓, with its `setup` |
+| `mise run prove --choose NUMBER...` | The same in the advanced mode: the robot takes the black lamp, then chooses an object | ✓, with its `setup` |
 | `mise run lab lab/SCRIPT.py` | Runs another script of the lab | ✓, with its `setup` except for `write_catalogue.py` |
 
 ## Files
@@ -27,6 +28,8 @@
 | `lab/` | The robot, and the scripts that read the real game | |
 | `tests/` | The tests. `architecture.test.js` checks the imports of `site/` | |
 | `tests/recordings/` | The dice of the real game, level by level | |
+
+In `site/domain/`, `routes.js` looks for the easiest object of the simple mode, and `hunt.js` for the one that the player chose. Both put together the stages of `stages.js`.
 
 ## Where to add something
 

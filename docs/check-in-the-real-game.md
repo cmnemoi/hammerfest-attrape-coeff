@@ -18,6 +18,12 @@ Each number is one game: it chooses the dice. A game takes about a minute, somet
 the tool promised Livre des champignons: it is here
 ```
 
+To check the advanced mode, add `--choose`. The robot takes the black lamp when it can, then chooses an object:
+
+```console
+mise run prove --choose 205
+```
+
 The robot sometimes dies before the object. Such a game proves nothing: try another number.
 
 ## Update what the tool knows of the game
