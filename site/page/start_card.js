@@ -2,19 +2,19 @@
 import { addressOfTheProfile } from "../application/profile.js";
 import { FIRST_LEVEL } from "../application/guide.js";
 import catalogue from "../domain/catalogue.js";
-import { BLACK_LAMP } from "../domain/costs.js";
 import { MEDIUM, SMALL, hint, labelled, list, main, make, quiet, stepper, title, warning } from "./elements.js";
 import { pictureOf } from "./pictures.js";
 import { drawingOf } from "./scenery.js";
+import { everyTarget } from "./targets.js";
 import { livesInWords, missingInWords } from "./words.js";
 
 const GOALS = [
   ["everything", "N'importe quel objet", "environ 1 partie sur 2"],
   ["effects", "Un objet à effet", "environ 1 partie sur 4"],
-  ["precise", "Mode avancé : l'objet que je choisis", "tu le prends dans une liste, mais il faut des dizaines de bombes et souvent des vies"],
+  ["precise", "Mode avancé : un objet précis", "tu le choisis maintenant, et je te dis tout ce qu'il faut faire pour l'avoir"],
 ];
 /** Some of the objects of coefficient 5 or 6 that the player can find. */
-const EXAMPLES = { everything: [1076, 17, 1002, 112], effects: [112, 34, 97, 106], precise: [BLACK_LAMP] };
+const EXAMPLES = { everything: [1076, 17, 1002, 112], effects: [112, 34, 97, 106], precise: [] };
 
 export function startCard(guide, reader) {
   return [
@@ -26,9 +26,10 @@ export function startCard(guide, reader) {
     ),
     questsOfThePlayer(guide, reader),
     choiceOfTheObject(guide),
+    choiceOfTheTarget(guide),
     ...(guide.knowsTheQuests ? [choiceOfTheLives(guide)] : []),
     choiceOfThePlaces(guide),
-    ...wayToStart(guide),
+    wayToStart(guide),
   ];
 }
 
@@ -37,7 +38,10 @@ function choiceOfTheObject(guide) {
   choice.append(make("legend", { textContent: "Je cherche un coeff 5 ou 6" }));
   for (const [kinds, label, chance] of GOALS) {
     const input = make("input", { type: "radio", name: "kinds", id: `kinds-${kinds}`, checked: guide.kinds === kinds });
-    input.addEventListener("change", () => guide.choose({ kinds }));
+    input.addEventListener("change", () => {
+      guide.choose({ kinds });
+      drawTheTargetAgain(guide);
+    });
     const text = make("span", { textContent: label });
     text.append(make("small", { textContent: chance }));
     const examples = make("span", { className: "examples" });
@@ -48,6 +52,40 @@ function choiceOfTheObject(guide) {
     choice.append(goal);
   }
   return choice;
+}
+
+/** Only in the advanced mode. */
+function choiceOfTheTarget(guide) {
+  const choice = make("fieldset", { id: "target", hidden: !guide.picksTheObject });
+  if (!guide.picksTheObject) return choice;
+  const choose = (wantedObject) => {
+    guide.choose({ wantedObject });
+    drawTheStartAgain(guide);
+  };
+  choice.append(
+    make("legend", { textContent: "Quel objet veux-tu ?" }),
+    hint("Je lis d'abord les dés aux niveaux 2 et 3. Dès que je les ai, je te donne le plan complet, ou je te dis que c'est impossible dans cette partie."),
+    ...everyTarget(guide.stock, guide.wantedObject, choose),
+    choiceOfTheFlight(guide),
+  );
+  return choice;
+}
+
+function choiceOfTheFlight(guide) {
+  const input = make("input", { type: "checkbox", id: "can-fly", checked: guide.canFly });
+  input.addEventListener("change", () => guide.choose({ canFly: input.checked }));
+  const text = make("span", { textContent: "Encore plus hardcore : voler avec la lampe noire" });
+  text.append(make("small", { textContent: "Au-dessus de l'écran, la boule de feu ne touche pas Igor : tu peux faire exploser des milliers de bombes. Décoche si tu ne veux pas, tu auras environ deux fois moins de chances." }));
+  return labelled(input, text);
+}
+
+function drawTheTargetAgain(guide) {
+  document.getElementById("target").replaceWith(choiceOfTheTarget(guide));
+  drawTheStartAgain(guide);
+}
+
+function drawTheStartAgain(guide) {
+  document.getElementById("start").replaceWith(wayToStart(guide));
 }
 
 function choiceOfTheLives(guide) {
@@ -69,8 +107,10 @@ function choiceOfThePlaces(guide) {
 
 function wayToStart(guide) {
   const enter = main(`J'entre au niveau ${FIRST_LEVEL}`, () => guide.start());
-  enter.disabled = !guide.knowsTheQuests;
-  return enter.disabled ? [enter, hint("Donne d'abord ton profil, plus haut : sans tes quêtes, mes calculs seraient faux.")] : [enter];
+  enter.disabled = !guide.canStart;
+  const node = make("div", { id: "start", className: "stack" });
+  node.append(enter, ...(enter.disabled ? [hint(guide.knowsTheQuests ? "Choisis d'abord ton objet, plus haut." : "Donne d'abord ton profil, plus haut : sans tes quêtes, mes calculs seraient faux.")] : []));
+  return node;
 }
 
 function questsOfThePlayer(guide, reader) {
@@ -106,6 +146,7 @@ function questBox({ id, title: name }, guide) {
     const others = guide.missingQuests.filter((missing) => missing !== id);
     guide.chooseQuests(input.checked ? others : [...others, id]);
     document.querySelector(".lives").replaceWith(choiceOfTheLives(guide));
+    drawTheTargetAgain(guide);
   });
   return labelled(input, name);
 }

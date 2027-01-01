@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { COSTS } from "../site/domain/costs.js";
 import catalogue from "../site/domain/catalogue.js";
-import { SURPRISES, distanceInWords, effortInWords, fightInWords, letterOnTheBubble, orderToKill, orderToLeave, whenToKill, whereALetterLands, whichLetter } from "../site/page/words.js";
+import { SURPRISES, distanceInWords, effortInWords, fightInWords, letterOnTheBubble, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, whenToKill, whereALetterLands, whichLetter } from "../site/page/words.js";
 
 test("an order is short and says how many", () => {
   assert.equal(orderToKill(1), "Tue l'ennemi");
@@ -23,6 +23,32 @@ test("the player compares what each object asks for", () => {
   assert.equal(effortInWords({ bombsInAll: 31, deathsInAll: 0, stages, seconds: 36 }), "31 bombes, niveau 4, environ 1 min");
   assert.equal(effortInWords({ bombsInAll: 176, deathsInAll: 1, stages, seconds: 61 }), "176 bombes, 1 mort, niveau 4, environ 2 min");
   assert.equal(distanceInWords(82), "à 82 lancers de dés");
+});
+
+test("the whole plan has a line for each level, until the object", () => {
+  const stages = [
+    { level: 3, bombs: 4, bombsInTheLevel: 4, deaths: 0 },
+    { level: 4, bombs: 20, bombsInTheLevel: 120, deaths: 3 },
+    { level: 5, bombs: 1958, deaths: 1, isAFlight: true, takesTheLamp: true },
+    { level: 6, bombs: 0 },
+  ];
+  assert.deepEqual(planInWords({ stages }, "As de coeur"), [
+    "Niveau 3 : tue tous les ennemis, fais exploser 4 bombes, puis sors.",
+    "Niveau 4 : laisse la boule de feu te tuer 3 fois, tue tous les ennemis, fais exploser 120 bombes en tout, puis sors.",
+    `Niveau 5 : prends la lampe noire, tue tous les ennemis, puis vole au-dessus de l'écran et fais exploser environ ${(1958).toLocaleString("fr-FR")} bombes. Après ça, la boule de feu te tue.`,
+    "Niveau 6 : tue tous les ennemis, puis sors.",
+    "Niveau 7 : As de coeur apparaît.",
+  ]);
+});
+
+test("an object that cannot come says why, and what would help", () => {
+  assert.match(outOfReachInWords({ rolls: 23_000, canFly: true, livesToLose: 6 }), /23\s000 lancers/);
+  assert.match(outOfReachInWords({ rolls: 23_000, canFly: false, livesToLose: 6 }), /lampe noire/);
+  assert.match(outOfReachInWords({ rolls: null, canFly: true, livesToLose: 0 }), /Sans vie/);
+});
+
+test("the player reads the bombs of a flight in the order itself", () => {
+  assert.match(orderToFly(1958), /^Vole au-dessus de l'écran et fais exploser environ 1\s958 bombes$/);
 });
 
 test("the tool knows the cost of each surprise", () => {

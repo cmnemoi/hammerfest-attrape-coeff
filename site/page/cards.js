@@ -1,14 +1,14 @@
 /** What the player reads and answers at each step of the game. A new step only needs a new card here. */
 import catalogue from "../domain/catalogue.js";
-import { afterADeath, afterAFight, afterALetter } from "../domain/coach.js";
+import { afterADeath, afterAFight, afterAFlight, afterALetter } from "../domain/coach.js";
 import { isBlind } from "../domain/journey.js";
 import { boardOf } from "./board.js";
-import { seriesOf, waysToTellTheBombs } from "./bombs.js";
-import { MEDIUM, SMALL, act, hint, main, make, quiet, stepper, title, titleWithANumber, warning } from "./elements.js";
+import { seriesInTheAir, seriesOf, waysToTellTheBombs } from "./bombs.js";
+import { MEDIUM, SMALL, act, hint, list, main, make, quiet, stepper, title, titleWithANumber, warning } from "./elements.js";
 import { isFirstInItsLevel, nameOf, objectNumbered, objectPicker, prize } from "./objects.js";
 import { bubbleOf, pictureOf } from "./pictures.js";
-import { targetsOf } from "./targets.js";
-import { countOfBombs, fightInWords, letterOnTheBubble, orderToDie, orderToKill, orderToLeave, whenToKill, whereALetterLands, whichLetter } from "./words.js";
+import { targetsWithinReach } from "./targets.js";
+import { countOfBombs, effortInWords, fightInWords, letterOnTheBubble, orderToDie, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, whenToKill, whereALetterLands, whichLetter } from "./words.js";
 
 const LAST_LEVEL = 6;
 const LEVEL_OF_THE_RAY = 6;
@@ -58,7 +58,7 @@ export const CARDS = {
     ...objectPicker("points", "points", guide),
   ],
 
-  kill: ({ enemies, isHurried, isAfterTheStars, isExact }, situation, guide) => {
+  kill: ({ enemies, isHurried, isAfterTheStars, isExact, route }, situation, guide) => {
     const isBackFromADeath = situation.lastDeath.seconds > 0;
     const bombs = stepper(isBackFromADeath ? "Toutes tes bombes depuis ta mort" : "Toutes tes bombes dans ce niveau", "bomb");
     const landings = stepper("Fois où l'ennemi gelé s'est reposé sur une plateforme", "frozen-cherry");
@@ -78,38 +78,64 @@ export const CARDS = {
       done,
       ...(isAfterTheStars ? [quiet("Tout est mort avant la deuxième lettre", () => guide.answer("mort avant la deuxième lettre", { type: "clearedEarly" }))] : []),
       ...(isHurried ? [quiet("Le premier objet est là et je n'ai pas fini", tooLate)] : []),
-      ...wayToChange(situation.target, guide),
+      ...restOfThePlan(route, guide),
     ];
   },
 
-  choose: ({ groups }, { target }, guide) => [
-    title("Quel objet veux-tu ?"),
-    ...(target ? [warning(`${nameOf({ id: target.object })} n'est plus à portée. Choisis-en un autre.`)] : []),
-    hint("Reste en pause et prends ton temps. Ceux-là sont à portée, avec tout ce qu'il faut faire pour les avoir."),
-    ...targetsOf(groups, guide),
-    quiet("Aucun, je passe au niveau suivant", () => guide.answer("aucun objet choisi", { type: "passing" })),
+  plan: ({ object, route, rolls, isLost }, _situation, guide) => [
+    title(route ? "Voilà tout ce que tu vas faire" : isLost ? "Ton objet n'est plus à portée" : "Impossible dans cette partie"),
+    prize(objectNumbered(object)),
+    ...(route ? planOf(route, guide) : [hint(outOfReachInWords({ rolls, canFly: guide.canFly, livesToLose: guide.livesToLose })), main("Nouvelle partie", () => guide.startAgain())]),
+    quiet("Voir les objets à portée", () => guide.answer("on regarde les autres objets", { type: "browsing" })),
+  ],
+
+  choose: ({ groups }, _situation, guide) => [
+    title("Les objets à portée dans cette partie"),
+    hint("Reste en pause et prends ton temps. Chaque ligne dit ce qu'il faut faire pour avoir l'objet."),
+    ...targetsWithinReach(groups, guide),
+    main("Revenir à mon objet", () => guide.goBack()),
   ],
 
   take: ({ object }, _situation, guide) => [
     title("Prends la lampe noire"),
     prize(object),
-    hint("C'est le premier objet de ce niveau. Touche-le dès qu'il apparaît, sans poser de bombe. Ensuite, ne perds plus de vie : Igor perdrait la lampe."),
+    hint("C'est le premier objet de ce niveau. Touche-le dès qu'il apparaît, sans poser de bombe. Ensuite, ne meurs pas avant que je te le dise : Igor perdrait la lampe."),
     main("Je l'ai prise", () => guide.answer("lampe noire prise", { type: "effectTaken", object: object.id })),
     quiet("Je l'ai ratée", () => guide.answer("lampe noire ratée", { type: "effectLeft" })),
     quiet("C'est un autre objet", () => guide.answer("un autre objet est apparu", { type: "denied" })),
   ],
 
-  die: ({ bombs, enemies }, { target }, guide) => [
+  fly: ({ bombs, route }, { level }, guide) => {
+    const series = seriesInTheAir(bombs, "laisse la boule de feu te tuer");
+    const dead = (count) => guide.answer(`${countOfBombs(count)} en l'air, une vie en moins`, ...afterAFlight({ bombs: count }));
+    return [
+      titleWithANumber(orderToFly(bombs), bombs),
+      list(
+        "Monte sur la plus haute plateforme, saute, et pose une bombe en l'air.",
+        "Va d'un côté un tiers de seconde, pose une bombe, va de l'autre côté, et recommence. Chaque bombe fait monter Igor.",
+        "Une fois au-dessus de l'écran, garde ce rythme au milieu. Tu ne vois plus Igor, mais la boule de feu ne peut pas le toucher.",
+        "À la fin, arrête les bombes et laisse-la te tuer.",
+      ),
+      hint("À quelques dizaines de bombes près, ça va : le niveau suivant me recale. La touche P met aussi le jeu en pause en plein vol."),
+      series.node,
+      main("C'est fait, la boule de feu m'a tué", () => dead(bombs)),
+      quiet("Elle m'a tué avant la fin : compte les séries cochées", () => dead(series.exploded())),
+      quiet(`C'est fait, et je suis au niveau ${level + 1} sans être mort`, () => guide.answer(`${countOfBombs(bombs)} en l'air, niveau ${level + 1}`, { type: "flight", count: bombs }, { type: "departure" })),
+      ...restOfThePlan(route, guide),
+    ];
+  },
+
+  die: ({ bombs, enemies, route }, _situation, guide) => [
     bombs > 0 ? titleWithANumber(orderToDie(bombs), bombs) : title(orderToDie(bombs)),
     hint(`${bombs > 0 ? "À quelques bombes près, ça va : la lettre d'après me recale. " : ""}Quand Igor meurt, la boule de feu te laisse une minute de plus dans le niveau. ${enemies === 1 ? "Garde l'ennemi en vie, et pose tes bombes loin de lui." : "Garde les ennemis en vie, et pose tes bombes loin d'eux."}`),
     ...seriesOf(bombs, "attends la boule de feu"),
     ...waysToTellTheBombs(bombs, "C'est fait, la boule de feu m'a tué", (count) => guide.answer(`${countOfBombs(count)} à peu près, une vie en moins`, ...afterADeath({ bombs: count })), "J'en ai fait exploser bien plus ou bien moins"),
     quiet(enemies === 1 ? "J'ai tué l'ennemi" : "J'ai tué les ennemis", () => guide.answer("ennemis morts trop tôt", { type: "aboutBombs", count: bombs }, ...afterAFight({ bombs: 0, letters: 0, deaths: enemies }))),
     quiet("Je ne veux plus perdre de vie", () => guide.keepTheOtherLives()),
-    ...wayToChange(target, guide),
+    ...restOfThePlan(route, guide),
   ],
 
-  leave: ({ bombs, route }, { level, target }, guide) => {
+  leave: ({ bombs, route }, { level }, guide) => {
     const leave = (count) => guide.answer(`${countOfBombs(count)}, niveau ${level + 1}`, ...Array(count).fill({ type: "bomb" }), { type: "departure" });
     return [
       bombs > 0 ? titleWithANumber(orderToLeave(bombs), bombs) : title(orderToLeave(bombs)),
@@ -118,7 +144,7 @@ export const CARDS = {
       ...(bombs > 0 && level === LEVEL_OF_THE_RAY ? [warning("Ne traverse pas le rayon bleu, en bas à gauche : les bombes bleues ne comptent pas.")] : []),
       ...(route && !route.isCalm ? [warning("La boule de feu arrivera avant la fin. Esquive-la : si Igor meurt, le compte est faux.")] : []),
       ...waysToTellTheBombs(bombs, `C'est fait, je suis au niveau ${level + 1}`, leave),
-      ...wayToChange(target, guide),
+      ...restOfThePlan(route, guide),
     ];
   },
 
@@ -147,9 +173,25 @@ export const CARDS = {
   ],
 };
 
-/** In the advanced mode. */
-function wayToChange(target, guide) {
-  return target ? [quiet("Viser un autre objet", () => guide.answer("on change d'objectif", { type: "target", target: null }))] : [];
+function planOf(route, guide) {
+  return [
+    hint(`${effortInWords(route)}.`),
+    list(...planInWords(route, nameOf(route.object))),
+    hint("Je recalcule les nombres à chaque niveau, avec ce que tu me dis."),
+    main("C'est parti", () => guide.answer("plan accepté", { type: "agreed" })),
+  ];
+}
+
+/** In the advanced mode, the player can read all that is left to do, or want another object. */
+function restOfThePlan(route, guide) {
+  if (!guide.picksTheObject || !route) return [];
+  const rest = make("details");
+  rest.append(
+    make("summary", { textContent: "Tout le plan" }),
+    list(...planInWords(route, nameOf(route.object))),
+    quiet("Voir les autres objets à portée", () => guide.answer("on regarde les autres objets", { type: "browsing" })),
+  );
+  return [rest];
 }
 
 /** A glance at the object is enough to know that the count is right. */

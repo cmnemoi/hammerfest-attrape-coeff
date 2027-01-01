@@ -1,6 +1,7 @@
 import { Chances } from "./chances.js";
 import { chanceOfARoughClick } from "./clicks.js";
 import { BLACK_LAMP, COSTS, SECONDS_TO_KILL, SLIPS, aboutBombs, secondsPerBomb } from "./costs.js";
+import { countedInTheAir } from "./flight.js";
 import { Dice, advanceBy } from "./dice.js";
 import { agrees, enterLevel, glanceAt } from "./entry.js";
 import { ROLLS_OF_A_FALL } from "./level.js";
@@ -40,7 +41,9 @@ const BOREDOM_BETWEEN_LETTERS = Chances.among([[0, 9], [1, 1]]);
  * `late` when the stars begin before the enemies are dead: anything that the player saw in the level says it too.
  * `clearedEarly` when the enemies died before the letters. `aboutBombs` with a count that is not exact. And each of COSTS, for what rolls the dice.
  *
- * `target` with the object that the player chose, and `passing` when they want none of this level. They stay until the next choice.
+ * `target` with the number of another object that the player wants now, `agreed` when they accept its plan, and `browsing`
+ * when they want to see the other objects.
+ * `flight` with the bombs that they counted above the screen.
  * `effectTaken` with the effect object that Igor took: it stops sparkling. `effectLeft` when the player does not want it.
  *
  * `doubleKill` when one bomb killed two enemies: the next level then has two different letters, and other draws.
@@ -72,11 +75,13 @@ export class Journey {
 function carriedThrough(events) {
   const isADeath = ({ type }) => type === "deathWithTheFireball";
   const isALamp = ({ type, object }) => type === "effectTaken" && object === BLACK_LAMP;
-  const lastChoice = events.findLast(({ type }) => type === "target" || type === "won");
+  const lastOf = (...types) => events.findLastIndex(({ type }) => types.includes(type));
   return {
     livesLost: events.filter(isADeath).length,
     hasTheLamp: events.findLastIndex(isALamp) > events.findLastIndex(isADeath),
-    target: lastChoice?.target ?? null,
+    target: events[lastOf("target")]?.object ?? null,
+    hasAgreed: lastOf("agreed") > lastOf("target", "won"),
+    isBrowsing: lastOf("browsing") > lastOf("target", "agreed", "won"),
   };
 }
 
@@ -86,7 +91,6 @@ function startAt(level, { levels }) {
     enemies: levels[level].enemies,
     falls: [],
     isLate: false,
-    isPassing: false,
     /** What Igor did with the effect object: "untouched", "taken", or "left" when the player does not want it. */
     effectObject: "untouched",
     sighting: NOTHING_SEEN,
@@ -146,8 +150,10 @@ const CHANGES = {
   won: (situation) => ({ ...situation, promise: "kept" }),
   onward: (situation) => ({ ...situation, promise: "celebrated" }),
   denied: (situation) => ({ ...situation, promise: "broken", isSure: false }),
-  target: (situation) => ({ ...situation, isPassing: false }),
-  passing: (situation) => ({ ...situation, isPassing: true }),
+  target: (situation) => situation,
+  agreed: (situation) => situation,
+  browsing: (situation) => situation,
+  flight: (situation, { count }) => located({ ...situation, rolled: situation.rolled.plus(countedInTheAir(count)) }),
   effectTaken: (situation) => ({ ...situation, effectObject: "taken" }),
   effectLeft: (situation) => ({ ...situation, effectObject: "left" }),
   doubleKill: (situation) => ({ ...situation, isNextLevelStrange: true }),

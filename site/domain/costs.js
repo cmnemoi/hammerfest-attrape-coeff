@@ -36,6 +36,8 @@ export const ROLLS_TO_KILL = COSTS.bomb.rolls + COSTS.death.rolls;
 export const BLACK_LAMP = 5;
 /** A robot that walked at random needed 0.37 seconds per bomb. */
 const SECONDS_PER_BOMB_WITH_THE_LAMP = 0.5;
+/** A robot that flew above the screen needed 0.33 seconds. */
+export const SECONDS_PER_BOMB_IN_THE_AIR = 0.35;
 
 /**
  * The fuse of a bomb burns for 1.4 seconds. A robot needs 1.6 seconds per bomb, or 0.85 with two bombs at once, and a

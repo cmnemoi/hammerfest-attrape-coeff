@@ -42,14 +42,14 @@ export const title = (textContent) => make("h2", { textContent });
 
 /** The player reads the number from afar, in the middle of a game. */
 export function titleWithANumber(text, number) {
-  const [before, after] = text.split(` ${number} `);
+  const [before, after] = text.split(` ${number.toLocaleString("fr-FR")} `);
   const node = title("");
   node.append(before, " ", numberOfBombs(number), " ", after);
   return node;
 }
 
 export function numberOfBombs(number) {
-  const node = make("span", { className: "number", textContent: number });
+  const node = make("span", { className: "number", textContent: number.toLocaleString("fr-FR") });
   node.append(drawingOf("bomb"));
   return node;
 }

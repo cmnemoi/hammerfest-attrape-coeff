@@ -1,22 +1,20 @@
 /** The way to one object that the player chose, whatever the number of bombs. */
 import { BLACK_LAMP, secondsPerBomb } from "./costs.js";
-import { advance } from "./dice.js";
+import { CERTAINTY, doubtAbout, flightAfterTheLamp, flightFrom } from "./flight.js";
 import { findRareEntries } from "./routes.js";
 import { LAST_LEVEL, SECONDS_OF_A_LIFE, SPARE_AFTER_A_DEATH, clearingNow, clearingsAfter, livesSpentIn } from "./stages.js";
 
-/** Farther, even six lives and each level until the last one are not enough. */
-const FARTHEST_TARGET = 6000;
+/** Farther, even a flight of half an hour is not enough. */
+const FARTHEST_TARGET = 10_000;
 /** Only to tell how far the next one is. */
-const FARTHEST_TO_TELL = 50_000;
-/** Igor takes the lamp in a level, finds the dice again in the next one, and throws his bombs there. */
-const LAST_LEVEL_FOR_A_LAMP = LAST_LEVEL - 1;
+const FARTHEST_TO_TELL = 200_000;
 /** What the player chooses among. Each object of a group is worth the same. */
 const GROUPS = [
   { name: "sixes", kinds: ["effects", "points"], rarities: [6] },
   { name: "effects", kinds: ["effects"], rarities: [5] },
   { name: "points", kinds: ["points"], rarities: [5] },
-  { name: "lamp", kinds: ["effects"], rarities: [], objects: [BLACK_LAMP] },
 ];
+const EVERY_KIND = ["effects", "points"];
 /** A very good player still throws bombs while they dodge the fireball. Later, it is faster than Igor. */
 const SECONDS_TO_DODGE = 25;
 /** How many numbers of bombs we try before a departure. Once the level is clear, the dice are known: we try each of them. */
@@ -29,56 +27,114 @@ const SECONDS_WORTH_A_LEVEL = 60;
 const LETTERS_BEFORE_A_FIGHT = 2;
 const SECONDS_BEFORE_A_FIGHT = 20;
 
-/**
- * The groups of objects, each with the `offers` that the player can really reach, by the easiest way. Without any
- * offer, a group only tells the `next` object that the dice will give, however far.
- */
-export function groupsOfTargets(situation, rules) {
-  const visits = visitsFrom(situation, rules);
-  return GROUPS.filter(({ name }) => name !== "lamp" || !situation.hasTheLamp).map(({ name, ...wanted }) => {
-    const offers = reachableTargets(wanted, visits, situation, rules);
-    const next = offers.length === 0 ? findRareEntries(situation.state, FARTHEST_TO_TELL, rules.stock, wanted)[0] : null;
-    return { name, offers, next: next ?? null };
-  });
+/** The objects that the player can choose, in the order of the page. */
+export function groupsOfObjects(stock) {
+  return GROUPS.map(({ name, kinds, rarities }) => ({
+    name,
+    objects: kinds.flatMap((kind) => stock[kind].candidates).filter(({ rarity }) => rarities.includes(rarity)),
+  }));
 }
 
-function reachableTargets(wanted, visits, situation, rules) {
-  const { state } = situation;
-  const offers = findRareEntries(state, FARTHEST_TARGET, rules.stock, wanted).flatMap((entry) => {
-    const route = easiestRoute(entry, visits, situation, rules);
-    return route ? [{ ...entry, route }] : [];
-  });
-  const easiestOfEach = new Map();
-  for (const offer of offers) {
-    const known = easiestOfEach.get(offer.object.id);
-    if (!known || hardshipOf(offer.route) < hardshipOf(known.route)) easiestOfEach.set(offer.object.id, offer);
+/** The same with the `offers` that the player can really reach: an object, its route, and how far it is. */
+export function groupsOfOffers(situation, rules) {
+  const hunt = new Hunt(situation, rules);
+  return GROUPS.map(({ name, ...wanted }) => ({ name, offers: hunt.offersOf(wanted) }));
+}
+
+/** The easiest route to an object. Null when nobody could reach it in time. */
+export function routeTo(object, situation, rules) {
+  return new Hunt(situation, rules).offersOf({ kinds: EVERY_KIND, rarities: [], objects: [object] })[0]?.route ?? null;
+}
+
+/** The flight that leads near an object, when Igor has the lamp. Null without one. */
+export function flightTo(object, situation, rules) {
+  return new Hunt(situation, rules).flightTo(object);
+}
+
+/** How many rolls of the dice away the object is, or null when it is very far. */
+export function rollsUntil(object, { state }, { stock }) {
+  const [next] = findRareEntries(state, FARTHEST_TO_TELL, stock, { kinds: EVERY_KIND, rarities: [], objects: [object] });
+  return next?.rolls ?? null;
+}
+
+/** What can be reached from a situation. The levels to come are the same for each object. */
+class Hunt {
+  #situation;
+  #rules;
+  #visits;
+  #waysToTheLamp = null;
+
+  constructor(situation, rules) {
+    this.#situation = situation;
+    this.#rules = rules;
+    this.#visits = visitsFrom(situation, rules);
   }
-  return withTheirTarget([...easiestOfEach.values()], state);
+
+  offersOf(wanted) {
+    const easiestOfEach = new Map();
+    for (const entry of findRareEntries(this.#situation.state, FARTHEST_TARGET, this.#rules.stock, wanted)) {
+      const route = easiestOf([this.#routeOnTheGround(entry), ...this.#routesThroughTheAir(entry)]);
+      if (route === null) continue;
+      const known = easiestOfEach.get(entry.object.id);
+      if (!known || hardshipOf(route) < hardshipOf(known.route)) easiestOfEach.set(entry.object.id, { ...entry, route });
+    }
+    return [...easiestOfEach.values()].sort((one, other) => hardshipOf(one.route) - hardshipOf(other.route));
+  }
+
+  flightTo(object) {
+    const entries = findRareEntries(this.#situation.state, FARTHEST_TARGET, this.#rules.stock, { kinds: EVERY_KIND, rarities: [], objects: [object] });
+    return easiestOf(entries.flatMap((entry) => this.#routesThroughTheAir(entry)));
+  }
+
+  #routeOnTheGround(entry) {
+    return easiestRoute(entry, this.#visits, this.#situation, this.#rules);
+  }
+
+  #routesThroughTheAir(entry) {
+    if (!this.#rules.canFly || livesLeft(this.#situation, this.#rules) === 0) return [];
+    return this.#situation.hasTheLamp ? [this.#flightFromHere(entry)] : this.#lampThenFlight(entry);
+  }
+
+  #flightFromHere(entry) {
+    const onTheGround = paceOfThePlayer({ hasTheLamp: false }, this.#rules);
+    const lives = livesLeft(this.#situation, this.#rules) - 1;
+    const finish = (visit) => easiestOf(routesEndingIn(visit, entry, { situation: this.#situation, lives, game: onTheGround }));
+    return flightFrom(this.#visits[0], entry, { game: onTheGround, finish, doubt: this.#situation.isSure === false ? doubtAbout(this.#situation.dice) : CERTAINTY });
+  }
+
+  #lampThenFlight(entry) {
+    this.#waysToTheLamp ??= findRareEntries(this.#situation.state, FARTHEST_TARGET, this.#rules.stock, { kinds: ["effects"], rarities: [], objects: [BLACK_LAMP] }).flatMap((lamp) => {
+      const way = easiestRoute(lamp, this.#visits, this.#situation, this.#rules);
+      return way ? [{ ...way, rolls: lamp.rolls }] : [];
+    });
+    const lives = livesLeft(this.#situation, this.#rules);
+    return this.#waysToTheLamp.flatMap((way) => {
+      const flight = way.deathsInAll < lives ? flightAfterTheLamp(way, entry, this.#rules) : null;
+      if (flight === null) return [];
+      return [
+        {
+          ...way,
+          object: entry.object,
+          stages: [...way.stages, ...flight.stages],
+          deathsInAll: way.deathsInAll + 1,
+          bombsInAll: bombsOf([...way.stages, ...flight.stages]),
+          seconds: way.seconds + flight.seconds,
+        },
+      ];
+    });
+  }
 }
 
-/** Null when the object is behind, or when nobody could reach it in time. */
-export function routeToTheTarget(situation, rules) {
-  const { target, state } = situation;
-  const rolls = rollsUntil(target.state, state);
-  if (rolls === null) return null;
-  const object = [...rules.stock.effects.candidates, ...rules.stock.points.candidates].find(({ id }) => id === target.object);
-  return easiestRoute({ rolls, object }, visitsFrom(situation, rules), situation, rules);
+function bombsOf(stages) {
+  return stages.reduce((sum, { bombs }) => sum + bombs, 0);
 }
 
-function rollsUntil(target, start) {
-  let state = start;
-  for (let rolls = 0; rolls < FARTHEST_TARGET; rolls++, state = advance(state)) if (state === target) return rolls;
-  return null;
+function easiestOf(routes) {
+  return routes.reduce((best, route) => (route !== null && (best === null || hardshipOf(route) < hardshipOf(best)) ? route : best), null);
 }
 
-function withTheirTarget(offers, start) {
-  const nearestFirst = offers.toSorted((one, other) => one.rolls - other.rolls);
-  let state = start;
-  let rolls = 0;
-  return nearestFirst.map((offer) => {
-    for (; rolls < offer.rolls; rolls++) state = advance(state);
-    return { ...offer, target: { state, object: offer.object.id } };
-  });
+function livesLeft({ livesLost }, { livesToLose = 0 }) {
+  return Math.max(0, livesToLose - livesLost);
 }
 
 /** The levels where the last bombs can explode: this one, then each of the next ones, after some bombs before. */
@@ -118,10 +174,8 @@ function secondsOfThisLife({ secondsInTheLevel, lastDeath }) {
 
 function easiestRoute(entry, visits, situation, rules) {
   const game = paceOfThePlayer(situation, rules);
-  const lives = Math.max(0, (rules.livesToLose ?? 0) - situation.livesLost);
-  const inTime = entry.object.id === BLACK_LAMP ? visits.filter(({ stage }) => stage.level < LAST_LEVEL_FOR_A_LAMP) : visits;
-  const routes = inTime.flatMap((visit) => routesEndingIn(visit, entry, { situation, lives, game }));
-  return routes.reduce((best, route) => (best === null || hardshipOf(route) < hardshipOf(best) ? route : best), null);
+  const lives = livesLeft(situation, rules);
+  return easiestOf(visits.flatMap((visit) => routesEndingIn(visit, entry, { situation, lives, game })));
 }
 
 function hardshipOf({ seconds, stages }) {
@@ -135,8 +189,8 @@ function routesEndingIn(visit, entry, { situation, lives, game }) {
   const calmBombs = Math.max(0, visit.calmBombs - (isHere ? 0 : visit.spare));
   if (rollsLeft < visit.spare) return [];
   const bombsBefore = visit.stages.reduce((sum, { bombs }) => sum + bombs, 0);
-  const routeWith = ({ bombs, deaths, seconds, isCalm }) => ({
-    stages: [...visit.stages, { ...visit.stage, bombs }],
+  const routeWith = ({ bombs, bombsInTheLevel = bombs, deaths, seconds, isCalm }) => ({
+    stages: [...visit.stages, { ...visit.stage, bombs, bombsInTheLevel, deaths }],
     object: entry.object,
     /** Only the ones of this level matter now. */
     deaths: isHere ? deaths : 0,
@@ -154,6 +208,7 @@ function routesEndingIn(visit, entry, { situation, lives, game }) {
     if (bombs < SPARE_AFTER_A_DEATH || bombs > mostBombs - (isHere ? 0 : visit.spare)) return [];
     const route = routeWith({
       bombs: Math.min(bombsNow, bombs - SPARE_AFTER_A_DEATH),
+      bombsInTheLevel: bombs,
       deaths,
       seconds: deaths * SECONDS_OF_A_LIFE + bombs * game.secondsPerBombAfterADeath,
       isCalm: true,

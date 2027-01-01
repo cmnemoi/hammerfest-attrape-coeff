@@ -1,6 +1,6 @@
 // A player who follows the orders of the tool, in a game whose dice roll behind their back.
 import { Chances } from "../site/domain/chances.js";
-import { afterADeath, afterAFight, afterALetter, isSearching, nextStep } from "../site/domain/coach.js";
+import { afterADeath, afterAFight, afterAFlight, afterALetter, isSearching, nextStep } from "../site/domain/coach.js";
 import { COSTS } from "../site/domain/costs.js";
 import { Dice, advanceBy } from "../site/domain/dice.js";
 import { enterLevel } from "../site/domain/entry.js";
@@ -23,8 +23,8 @@ export const BRAVE = { ...PRECISE, livesToLose: 1 };
 export const CLUMSY = { click: (cell, level) => beside(cell, level) ?? cell, tell: (fight) => ({ ...fight, bombs: 0 }) };
 
 export class Player {
-  constructor(state, { click, tell, asksForPlaces = false, livesToLose = 0, picksTheObject = false } = CAREFUL, level = 2) {
-    this.game = { levels, stock: completeStock, findings: new Map(), asksForPlaces, livesToLose, picksTheObject };
+  constructor(state, { click, tell, asksForPlaces = false, livesToLose = 0, wantedObject = null, canFly = true } = CAREFUL, level = 2) {
+    this.game = { levels, stock: completeStock, findings: new Map(), asksForPlaces, livesToLose, wantedObject, canFly };
     this.habits = { click, tell };
     this.journey = Journey.at(level, this.game);
     this.level = level;
@@ -86,6 +86,12 @@ export class Player {
     return this.rolls("deathWithTheFireball").tells(...afterADeath({ bombs: told }));
   }
 
+  /** Above the screen, in a level that is clear. */
+  fliesFor(bombs, { told = bombs } = {}) {
+    this.state = advanceBy(this.state, bombs);
+    return this.rolls("deathWithTheFireball").tells(...afterAFlight({ bombs: told }));
+  }
+
   #enterNext(state) {
     this.level++;
     this.#enter(state);
@@ -102,6 +108,9 @@ export class Player {
       kill: () => this.fights(step),
       die: () => this.diesAfter(step.bombs),
       leave: () => this.leavesAfter(step.bombs),
+      plan: () => this.tells({ type: "agreed" }),
+      take: () => this.takesTheEffectObject(),
+      fly: () => this.fliesFor(step.bombs),
     };
     if (!answers[step.kind]) throw new Error(`Nothing to obey: ${step.kind}`);
     this.beforeTheFirstSearch = this.level === 2 ? this.beforeTheEntry : this.beforeTheFirstSearch;

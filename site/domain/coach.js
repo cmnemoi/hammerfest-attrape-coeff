@@ -1,5 +1,5 @@
 import { BLACK_LAMP } from "./costs.js";
-import { groupsOfTargets, routeToTheTarget } from "./hunt.js";
+import { flightTo, groupsOfOffers, rollsUntil, routeTo } from "./hunt.js";
 import { isBlind } from "./journey.js";
 import { planRoutes } from "./routes.js";
 
@@ -8,6 +8,8 @@ const LAST_LEVEL = 6;
 const LETTERS_OF_A_LEVEL = 2;
 /** Nobody likes to wait for more. */
 const MOST_LETTERS = 3;
+/** Then the enemies still have to die, and Igor to climb, before the fireball. */
+const LETTERS_BEFORE_A_TAKEOFF = 3;
 /** One more letter makes the right state about 20 times more likely than the others. */
 const LEAST_CERTAINTY_FOR_A_LETTER = 0.05;
 
@@ -20,26 +22,31 @@ const LEAST_CERTAINTY_FOR_A_LETTER = 0.05;
  * - `die`: explode about some `bombs` far from the enemies, then let the fireball kill Igor, who gets one more minute here
  * - `leave` after some `bombs`, to follow the `route`, if there is one
  * - `promise`: the `object` must appear now. Then `won`
- * - `choose` one object of the `groups`, and `take` the `object` that makes the next ones easier, when `game.picksTheObject`
+ * - when `game.wantedObject` is the number of the only object that the player wants: `plan` tells the whole `route` to this
+ *   `object`, or how many `rolls` away it is without any. `choose` another one of the `groups`. `take` the black lamp. `fly`
+ *   above the screen until some `bombs` exploded, then let the fireball kill Igor
  * - `wait` for the search, or `over` when no object can appear any more
  */
 export function nextStep(situation, game) {
   const { stock, wanted, asksForPlaces } = game;
   const { level, enemies } = situation;
   if (situation.promise === "kept") return { kind: "won" };
-  const object = isBlind(situation) ? null : promisedBy(situation, { stock, wanted });
+  const object = isBlind(situation) ? null : promisedBy(situation, game);
   if (object) return { kind: "promise", object };
   if (level > LAST_LEVEL) return { kind: "over" };
-  if (game.picksTheObject && mustTakeTheLamp(situation)) return { kind: "take", object: stock.effects.candidates.find(({ id }) => id === BLACK_LAMP) };
+  if (game.wantedObject && mustTakeTheLamp(situation)) return { kind: "take", object: stock.effects.candidates.find(({ id }) => id === BLACK_LAMP) };
 
-  const route = situation.isSure ? routeToFollow(situation, game) : null;
+  const route = situation.isSure ? routeToFollow(situation, game) : flightDespiteTheDoubt(situation, game);
   const isHurried = enemies > 0 && canHurry(situation) && route?.stages[0].pace === "fast";
-  const question = enemies === 0 || isHurried ? null : nextQuestion(situation, asksForPlaces);
+  const question = enemies === 0 || isHurried ? null : nextQuestion(situation, asksForPlaces, route);
   if (question) return { ...question, route };
   if (mustWaitForTheSearch(situation)) return { kind: "wait" };
-  const groups = game.picksTheObject && canChoose(situation) && !route ? groupsOfTargets(situation, game) : [];
-  if (groups.some(({ offers }) => offers.length > 0)) return { kind: "choose", groups };
+  if (game.wantedObject && canPlan(situation)) {
+    if (situation.isBrowsing) return { kind: "choose", groups: groupsOfOffers(situation, game) };
+    if (!route || !situation.hasAgreed) return planToShow(route, situation, game);
+  }
   if (isHopeless(situation, route)) return { kind: "over" };
+  if (enemies === 0 && route?.stages[0].isAFlight) return { kind: "fly", bombs: route.stages[0].bombs, route };
   if (route?.deaths > 0) return { kind: "die", bombs: route.stages[0].bombs, enemies, route };
   if (enemies === 0) return { kind: "leave", bombs: route?.stages[0].bombs ?? 0, route };
   const isAfterTheStars = !isHurried && situation.falls.length < LETTERS_OF_A_LEVEL;
@@ -60,6 +67,11 @@ export function afterAFight({ bombs, landings = null, letters, deaths }) {
 /** What the player tells when the fireball killed Igor, and the enemies are still alive. The next letter corrects the count. */
 export function afterADeath({ bombs }) {
   return [{ type: "aboutBombs", count: bombs }, { type: "deathWithTheFireball" }];
+}
+
+/** What the player tells when they flew above the screen in a level that is clear, until the fireball killed Igor. */
+export function afterAFlight({ bombs }) {
+  return [{ type: "flight", count: bombs }, { type: "deathWithTheFireball" }];
 }
 
 /** What the player tells about a letter, even when nobody asked about the ones before. */
@@ -88,10 +100,12 @@ function isHopeless(situation, route) {
   return level === LAST_LEVEL && !route && !canStillFightForAnObject && !isSearching(situation);
 }
 
-function promisedBy({ phase, promise, expected, isSure, falls }, { stock, wanted }) {
+function promisedBy(situation, { stock, wanted, wantedObject }) {
+  const { phase, promise, expected, isSure, falls } = situation;
   if (phase !== "arrived" || promise !== "open" || !isSure || falls.length > 0) return null;
   const drawn = wanted.kinds.map((kind) => stock[kind].candidates.find(({ id }) => id === expected[kind === "effects" ? "effect" : "points"]));
-  return drawn.find(({ rarity }) => wanted.rarities.includes(rarity)) ?? null;
+  const isWanted = wantedObject ? ({ id }) => id === wantedNow(situation, { wantedObject }) : ({ rarity }) => wanted.rarities.includes(rarity);
+  return drawn.find(isWanted) ?? null;
 }
 
 function mustTakeTheLamp({ level, phase, isSure, falls, expected, promise, effectObject, hasTheLamp }) {
@@ -99,13 +113,31 @@ function mustTakeTheLamp({ level, phase, isSure, falls, expected, promise, effec
   return isHere && effectObject === "untouched" && !hasTheLamp && level < LAST_LEVEL;
 }
 
+/**
+ * Igor took the lamp at any time among the stars: three letters leave several states of the dice, close to each other. To
+ * wait for more would bring the fireball before the flight, which only needs to know them roughly.
+ */
+function flightDespiteTheDoubt(situation, game) {
+  const canTakeOff = game.wantedObject && situation.hasTheLamp && situation.effectObject === "taken" && situation.phase === "following";
+  return canTakeOff ? flightTo(wantedNow(situation, game), situation, game) : null;
+}
+
+function planToShow(route, situation, game) {
+  const object = wantedNow(situation, game);
+  return { kind: "plan", object, route, rolls: route ? null : rollsUntil(object, situation, game), isLost: situation.hasAgreed };
+}
+
+function wantedNow({ target }, { wantedObject }) {
+  return target ?? wantedObject;
+}
+
 /** Before the stars are over, nobody knows how far the objects are. */
-function canChoose({ isSure, isPassing, phase, enemies }) {
-  return isSure && !isPassing && (phase === "following" || enemies === 0);
+function canPlan({ isSure, phase, enemies }) {
+  return isSure && (phase === "following" || enemies === 0);
 }
 
 function routeToFollow(situation, game) {
-  if (game.picksTheObject) return situation.target && canChoose(situation) ? routeToTheTarget(situation, game) : null;
+  if (game.wantedObject) return canPlan(situation) ? routeTo(wantedNow(situation, game), situation, game) : null;
   const [best] = planRoutes({ ...situation, hasJustArrived: situation.phase === "arrived" && situation.enemies > 0, canHurry: canHurry(situation), livesToLose: (game.livesToLose ?? 0) - (situation.livesLost ?? 0) }, game);
   return best ?? null;
 }
@@ -114,17 +146,22 @@ function canHurry({ phase, isLate, isUnverified }) {
   return phase === "arrived" && !isLate && !isUnverified;
 }
 
-function nextQuestion(situation, asksForPlaces) {
+function nextQuestion(situation, asksForPlaces, route) {
   if (situation.phase === "lost") return null;
+  if (isAboutToFly(situation, route)) return questionAboutTheLettersUntil(LETTERS_BEFORE_A_TAKEOFF, situation.falls);
   if (isBlind(situation) && !asksForPlaces) return questionWithoutPlaces(situation);
   const hasWhatTheSearchNeeds = situation.request?.level === situation.level;
   if (hasWhatTheSearchNeeds) return null;
   return isBlind(situation) ? questionOfASearch(situation) : questionToConfirm(situation);
 }
 
+function isAboutToFly({ isSure }, route) {
+  return !isSure && route !== null;
+}
+
 /** The place of a letter only helps once the objects of two levels left few states. */
 function questionWithoutPlaces({ level, falls, asked, sighting, request }) {
-  if (request !== null) return request.level === level ? questionAboutTheSecondLetter(falls) : null;
+  if (request !== null) return request.level === level ? questionAboutTheLettersUntil(LETTERS_OF_A_LEVEL, falls) : null;
   return asked.includes("effect") && sighting.effect === null ? null : questionAboutTheEntry(asked);
 }
 
@@ -135,8 +172,9 @@ function questionAboutTheEntry(asked) {
   return null;
 }
 
-function questionAboutTheSecondLetter(falls) {
-  return falls.length < LETTERS_OF_A_LEVEL ? { kind: "letter", number: LETTERS_OF_A_LEVEL } : null;
+/** The first letter falls among the stars: alone, it tells nothing. */
+function questionAboutTheLettersUntil(last, falls) {
+  return falls.length < last ? { kind: "letter", number: Math.max(LETTERS_OF_A_LEVEL, falls.length + 1) } : null;
 }
 
 /** To find the places, the search needs everything. Without the effect object, the next level is a better place to start. */
@@ -156,7 +194,7 @@ function questionToConfirm({ falls, lastDeath, asked, isSure, isUnverified, cert
     const question = questionAboutTheEntry(asked);
     if (question) return question;
   }
-  const question = questionAboutTheSecondLetter(falls);
+  const question = questionAboutTheLettersUntil(LETTERS_OF_A_LEVEL, falls);
   if (question) return question;
   const isWorthALetter = !isSure && certainty >= LEAST_CERTAINTY_FOR_A_LETTER && falls.length - lastDeath.falls < MOST_LETTERS;
   return isWorthALetter ? { kind: "letter", number: falls.length + 1 } : null;

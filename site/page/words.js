@@ -47,7 +47,7 @@ export function whichLetter(number, lastDeath) {
 }
 
 export function countOfBombs(count) {
-  return `${count} ${count === 1 ? "bombe" : "bombes"}`;
+  return `${count.toLocaleString("fr-FR")} ${count === 1 ? "bombe" : "bombes"}`;
 }
 
 export function livesInWords(count) {
@@ -64,6 +64,33 @@ export function effortInWords({ bombsInAll, deathsInAll, stages, seconds }) {
   const SECONDS_IN_A_MINUTE = 60;
   const parts = [countOfBombs(bombsInAll), ...(deathsInAll > 0 ? [`${deathsInAll} ${deathsInAll === 1 ? "mort" : "morts"}`] : []), `niveau ${stages.at(-1).level + 1}`];
   return `${parts.join(", ")}, environ ${Math.ceil(seconds / SECONDS_IN_A_MINUTE)} min`;
+}
+
+/** Everything that the player has to do until the object, a line for each level. */
+export function planInWords({ stages }, objectName) {
+  return [...stages.map(stageInWords), `Niveau ${stages.at(-1).level + 1} : ${objectName} apparaît.`];
+}
+
+function stageInWords({ level, bombs, bombsInTheLevel, deaths, isAFlight, takesTheLamp }) {
+  const orders = [];
+  if (takesTheLamp) orders.push("prends la lampe noire");
+  if (!isAFlight && deaths > 0) orders.push(`laisse la boule de feu te tuer ${deaths} fois`);
+  orders.push("tue tous les ennemis");
+  if (isAFlight) return `Niveau ${level} : ${orders.join(", ")}, puis vole au-dessus de l'écran et fais exploser environ ${countOfBombs(bombs)}. Après ça, la boule de feu te tue.`;
+  const exploded = bombsInTheLevel ?? bombs;
+  if (exploded > 0) orders.push(`fais exploser ${countOfBombs(exploded)}${deaths > 0 ? " en tout" : ""}`);
+  return `Niveau ${level} : ${orders.join(", ")}, puis sors.`;
+}
+
+/** Why an object cannot appear in time, in this game. */
+export function outOfReachInWords({ rolls, canFly, livesToLose }) {
+  const distance = rolls === null ? "Il est à des centaines de milliers de lancers de dés d'ici." : `Il est ${distanceInWords(rolls)} d'ici, et aucun chemin n'y mène avant le niveau 7.`;
+  if (livesToLose === 0) return `${distance} Sans vie à perdre, c'est presque toujours le cas.`;
+  return canFly ? distance : `${distance} En volant avec la lampe noire, tu aurais environ deux fois plus de chances.`;
+}
+
+export function orderToFly(bombs) {
+  return `Vole au-dessus de l'écran et fais exploser environ ${countOfBombs(bombs)}`;
 }
 
 /** Players who know how the game draws its objects compare them with it. */

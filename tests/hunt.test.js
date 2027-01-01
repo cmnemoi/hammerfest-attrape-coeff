@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import catalogue from "../site/domain/catalogue.js";
 import { BLACK_LAMP } from "../site/domain/costs.js";
 import { Dice, advanceBy } from "../site/domain/dice.js";
 import { enterLevel } from "../site/domain/entry.js";
-import { groupsOfTargets, routeToTheTarget } from "../site/domain/hunt.js";
+import { groupsOfObjects, groupsOfOffers, rollsUntil, routeTo } from "../site/domain/hunt.js";
 import { Journey } from "../site/domain/journey.js";
+import { Stock } from "../site/domain/stock.js";
 import { completeStock, gameAt, levels } from "./games.js";
 import { PRECISE, Player } from "./players.js";
 
 const LIVES = 6;
-const rules = { levels, stock: completeStock, livesToLose: LIVES };
+const rules = { levels, stock: completeStock, livesToLose: LIVES, canFly: true };
 const afterTheStars = (changes = {}) => ({
   state: gameAt(2).afterEachFall[1],
   level: 2,
@@ -23,31 +25,33 @@ const afterTheStars = (changes = {}) => ({
   hasTheLamp: false,
   ...changes,
 });
-const groupsAt = (changes, game = {}) => groupsOfTargets(afterTheStars(changes), { ...rules, ...game });
-const offersAt = (changes, game) => groupsAt(changes, game).flatMap(({ offers }) => offers);
-const namesOf = (offers) => offers.map(({ object }) => object.id);
+const offersAt = (changes, game = {}) => groupsOfOffers(afterTheStars(changes), { ...rules, ...game }).flatMap(({ offers }) => offers);
 const starts = Array.from({ length: 12 }, (_, index) => advanceBy(gameAt(2).afterEachFall[1], index * 1000));
+const isInTheAir = ({ route }) => route.stages.some(({ isAFlight }) => isAFlight);
+const isNextLevel = ({ route }) => route.stages.length === 1;
 
-test("the player chooses among precise objects, and each one is offered once", () => {
-  for (const state of starts) {
+test("the player chooses among every object of coefficient 5 or 6", () => {
+  const groups = Object.fromEntries(groupsOfObjects(completeStock).map(({ name, objects }) => [name, objects]));
+  assert.ok(groups.sixes.every(({ rarity }) => rarity === 6));
+  assert.ok([...groups.effects, ...groups.points].every(({ rarity }) => rarity === 5));
+  assert.ok(groups.points.every((object) => completeStock.points.candidates.includes(object)));
+});
+
+test("an object that the quests forbid cannot be chosen", () => {
+  const everyQuest = [...new Set(catalogue.quests.map(({ id }) => id))];
+  const countOf = (stock) => groupsOfObjects(stock).flatMap(({ objects }) => objects).length;
+  assert.ok(countOf(Stock.without(everyQuest)) < countOf(completeStock));
+});
+
+test("each object within reach is offered once, and its distance is right", () => {
+  for (const state of starts.slice(0, 4)) {
     const offers = offersAt({ state });
-    assert.equal(new Set(namesOf(offers)).size, offers.length);
-    for (const { object } of offers) assert.ok(object.rarity >= 5 || object.id === BLACK_LAMP);
+    assert.equal(new Set(offers.map(({ object }) => object.id)).size, offers.length);
+    for (const { object, rolls } of offers) {
+      const { effect, points } = enterLevel(new Dice(advanceBy(state, rolls)), levels[3], completeStock);
+      assert.ok([effect, points].includes(object.id));
+    }
   }
-});
-
-test("an offer says how far its object is", () => {
-  const [state] = starts;
-  for (const { object, rolls, target } of offersAt({ state })) {
-    assert.equal(target.state, advanceBy(state, rolls));
-    const { effect, points } = enterLevel(new Dice(target.state), levels[3], completeStock);
-    assert.ok([effect, points].includes(object.id));
-  }
-});
-
-test("many more objects are within reach than with twenty bombs", () => {
-  const rare = starts.map((state) => offersAt({ state }).filter(({ object }) => object.rarity >= 5).length);
-  assert.ok(rare.filter((count) => count >= 2).length > starts.length / 2, `${rare}`);
 });
 
 test("without a life to lose, no offer asks for a death", () => {
@@ -58,55 +62,47 @@ test("the lives already lost are not offered again", () => {
   for (const { route } of starts.flatMap((state) => offersAt({ state, livesLost: LIVES - 1 }))) assert.ok(route.deathsInAll <= 1);
 });
 
-test("a level that is clear keeps the objects of its last bombs, whatever their number", () => {
-  const counts = starts.flatMap((state) => offersAt({ state, enemies: 0 })).filter(({ route }) => route.stages.length === 1).map(({ route }) => route.bombsInAll);
-  assert.ok(Math.max(...counts) > 20, `${counts}`);
-});
-
-test("the black lamp leaves the time for more bombs", () => {
-  const most = (hasTheLamp) => Math.max(...starts.flatMap((state) => offersAt({ state, enemies: 0, hasTheLamp })).filter(({ route }) => route.stages.length === 1).map(({ route }) => route.bombsInAll));
+test("the black lamp leaves the time for more bombs, even on the ground", () => {
+  const most = (hasTheLamp) => Math.max(...starts.flatMap((state) => offersAt({ state, enemies: 0, hasTheLamp }, { canFly: false })).filter(isNextLevel).map(({ route }) => route.bombsInAll));
   assert.ok(most(true) > most(false));
 });
 
-test("the objects are sorted as the player wants them", () => {
-  const groups = Object.fromEntries(groupsAt().map(({ name, offers }) => [name, offers.map(({ object }) => object)]));
-  assert.ok(groups.sixes.every(({ rarity }) => rarity === 6));
-  assert.ok([...groups.effects, ...groups.points].every(({ rarity }) => rarity === 5));
-  assert.ok(groups.points.every((object) => completeStock.points.candidates.includes(object)));
+test("above the screen, a player with the lamp reaches objects that are very far", () => {
+  const farthest = (canFly) => Math.max(...starts.slice(0, 4).flatMap((state) => offersAt({ state, level: 4, enemies: 0, hasTheLamp: true }, { canFly })).map(({ rolls }) => rolls));
+  assert.ok(farthest(true) > 5000);
+  assert.ok(farthest(false) < 4000);
 });
 
-test("without any object within reach, a group still tells how far the next one is", () => {
-  for (const { offers, next } of starts.flatMap((state) => groupsAt({ state }))) assert.ok(offers.length > 0 ? next === null : next.rolls > 0);
-});
-
-test("a lamp is only worth it when a level is left to use it", () => {
-  const lampsAt = (level) => starts.flatMap((state) => offersAt({ state, level, enemies: 0 })).filter(({ object }) => object.id === BLACK_LAMP);
-  assert.ok(lampsAt(4).length > 0);
-  assert.equal(lampsAt(5).length, 0);
-});
-
-test("nobody looks for a second lamp", () => {
-  assert.ok(starts.some((state) => namesOf(offersAt({ state })).includes(BLACK_LAMP)));
-  assert.ok(starts.every((state) => !namesOf(offersAt({ state, hasTheLamp: true })).includes(BLACK_LAMP)));
-});
-
-test("the route leads to the chosen object, and to no other", () => {
-  for (const { target, object } of offersAt()) {
-    const route = routeToTheTarget(afterTheStars({ target }), rules);
-    assert.equal(route.object.id, object.id);
+test("without the lamp yet, the plan goes through it first", () => {
+  const flights = starts.flatMap((state) => offersAt({ state })).filter(isInTheAir);
+  assert.ok(flights.length > 0);
+  for (const { route } of flights) {
+    const [theFlight] = route.stages.filter(({ isAFlight }) => isAFlight);
+    assert.ok(theFlight.takesTheLamp);
+    assert.ok(route.stages.indexOf(theFlight) > 0);
   }
 });
 
-test("once the level is clear, the bombs are exactly what is left until the object", () => {
-  const offer = starts.flatMap((state) => offersAt({ state, enemies: 0 }).map((found) => ({ ...found, state }))).find(({ route }) => route.stages.length === 1);
-  const route = routeToTheTarget(afterTheStars({ state: offer.state, enemies: 0, target: offer.target }), rules);
-  assert.equal(advanceBy(offer.state, route.stages[0].bombs), offer.target.state);
+test("a player who cannot fly never has to", () => {
+  const offers = starts.flatMap((state) => offersAt({ state, level: 4, enemies: 0, hasTheLamp: true }, { canFly: false }));
+  assert.ok(!offers.some(isInTheAir));
 });
 
-test("no route goes back to an object that is behind", () => {
-  const [{ target, rolls }] = offersAt();
-  const state = advanceBy(afterTheStars().state, rolls + 1);
-  assert.equal(routeToTheTarget(afterTheStars({ state, target }), rules), null);
+test("a flight needs a level after it, to find the dice again", () => {
+  assert.ok(!starts.flatMap((state) => offersAt({ state, level: 6, enemies: 0, hasTheLamp: true })).some(isInTheAir));
+});
+
+test("once the level is clear, the bombs are exactly what is left until the object", () => {
+  const found = starts.flatMap((state) => offersAt({ state, enemies: 0 }).map((offer) => ({ ...offer, state }))).find(isNextLevel);
+  const route = routeTo(found.object.id, afterTheStars({ state: found.state, enemies: 0 }), rules);
+  assert.equal(route.object.id, found.object.id);
+  assert.equal(route.stages[0].bombs, found.rolls);
+});
+
+test("an object out of reach still has a distance", () => {
+  const [six] = groupsOfObjects(completeStock).find(({ name }) => name === "sixes").objects;
+  const state = starts.find((start) => routeTo(six.id, afterTheStars({ state: start }), rules) === null);
+  assert.ok(rollsUntil(six.id, { state }, rules) > 1000);
 });
 
 const LAMP_IS_TAKEN = { type: "effectTaken", object: BLACK_LAMP };
@@ -120,70 +116,106 @@ test("the lamp stays from a level to the next one, until a death", () => {
   assert.equal(situationAfter(LAMP_IS_TAKEN, DEATH, LAMP_IS_TAKEN).hasTheLamp, true);
 });
 
-test("the target stays from a level to the next one, until the object is there", () => {
-  const target = { state: 12345, object: BLACK_LAMP };
-  const chosen = { type: "target", target };
-  assert.deepEqual(situationAfter(chosen, { type: "departure" }).target, target);
-  assert.equal(situationAfter(chosen, { type: "won" }).target, null);
-  assert.equal(situationAfter(chosen, { type: "target", target: null }).target, null);
+test("the tool follows the object of the player until they want another one", () => {
+  const other = { type: "target", object: BLACK_LAMP };
+  assert.equal(situationAfter({ type: "departure" }).target, null);
+  assert.equal(situationAfter(other, { type: "departure" }).target, BLACK_LAMP);
 });
 
-const HUNTER = { picksTheObject: true, livesToLose: LIVES };
-const isChoosing = ({ step }) => step.kind === "choose";
+test("the player agrees to the plan of an object, and not to the one of the next object", () => {
+  const agreed = { type: "agreed" };
+  assert.equal(situationAfter(agreed, { type: "departure" }).hasAgreed, true);
+  assert.equal(situationAfter(agreed, { type: "target", object: BLACK_LAMP }).hasAgreed, false);
+  assert.equal(situationAfter(agreed, { type: "won" }).hasAgreed, false);
+});
 
-/** A player who found the dice, and chooses what `wants` tells. */
-function hunterAt(index, habits = HUNTER) {
-  const hunter = new Player(advanceBy(gameAt(2).beforeTheEntry, index * 777), { ...PRECISE, ...habits });
-  return hunter.obeysUntil((player) => isChoosing(player) || ["over", "promise"].includes(player.step.kind));
+const isAStop = ({ step }) => ["promise", "over"].includes(step.kind) || (step.kind === "plan" && !step.route);
+const isAnEnd = ({ step }) => ["plan", "over", "promise"].includes(step.kind);
+
+/** A player who chose an object before the game, and who found the dice. */
+function hunterOf(object, index, habits = {}) {
+  const hunter = new Player(advanceBy(gameAt(2).beforeTheEntry, index * 777), { ...PRECISE, livesToLose: LIVES, wantedObject: object.id, ...habits });
+  return hunter.obeysUntil(isAnEnd);
 }
 
-function offersOf({ step }) {
-  return step.groups.flatMap(({ offers }) => offers);
-}
+const effects = groupsOfObjects(completeStock).find(({ name }) => name === "effects").objects;
+const games = effects.flatMap((object) => [1, 2, 3].map((index) => ({ object, index })));
 
-test("the player chooses once the dice are known, before the enemies are dead", () => {
-  const { step, situation } = hunterAt(1);
-  assert.equal(step.kind, "choose");
+test("the tool tells the whole plan of the object as soon as the dice are known", () => {
+  const { step, situation } = games.map(({ object, index }) => hunterOf(object, index)).find(({ step: { route } }) => route);
+  assert.equal(step.kind, "plan");
   assert.equal(situation.level, 2);
-  assert.equal(situation.enemies, 1);
+  assert.equal(step.route.object.id, step.object);
+  assert.ok(step.route.stages.length > 0);
 });
 
-test("a player who obeys finds the very object that they chose, unless the letters leave a doubt", () => {
+test("when nobody could have the object in this game, the plan says so and how far it is", () => {
+  const { step } = games.map(({ object, index }) => hunterOf(object, index, { livesToLose: 0 })).find(({ step: { route } }) => !route);
+  assert.equal(step.kind, "plan");
+  assert.equal(step.route, null);
+  assert.ok(step.rolls > 0);
+});
+
+test("a player who obeys gets the object that they chose before the game, or learns that it is lost", () => {
   let found = 0;
-  for (let index = 1; index <= 8; index++) {
-    const hunter = hunterAt(index);
-    const [offer] = offersOf(hunter).filter(({ object, route }) => object.id !== BLACK_LAMP && route.stages.length <= 2).sort((one, other) => one.route.seconds - other.route.seconds);
-    if (!offer) continue;
-    hunter.tells({ type: "target", target: offer.target }).obeysUntil((player) => isChoosing(player) || ["promise", "over"].includes(player.step.kind));
-    if (isChoosing(hunter)) continue;
-    assert.equal(hunter.step.object?.id, offer.object.id);
-    assert.ok([hunter.drawn.effect, hunter.drawn.points].includes(offer.object.id));
+  let planned = 0;
+  for (const { object, index } of games) {
+    const hunter = hunterOf(object, index);
+    if (!hunter.step.route || hunter.step.route.stages.length > 3) continue;
+    planned++;
+    hunter.obeys().obeysUntil(isAStop);
+    if (hunter.step.kind !== "promise") continue;
+    assert.equal(hunter.step.object.id, object.id);
+    assert.ok([hunter.drawn.effect, hunter.drawn.points].includes(object.id));
     found++;
   }
-  assert.ok(found >= 6, `${found}`);
+  assert.ok(planned >= 4, `${planned}`);
+  assert.ok(found >= planned * 0.7, `${found} of ${planned}`);
 });
 
-test("a player who wants none of them goes on, and chooses again in the next level", () => {
-  const hunter = hunterAt(1).tells({ type: "passing" });
-  assert.equal(hunter.step.kind, "kill");
-  hunter.obeysUntil((player) => player.level > 2 && isChoosing(player));
+test("the player can aim at another object, which has its own plan", () => {
+  const hunter = hunterOf(effects[0], 1).tells({ type: "browsing" });
   assert.equal(hunter.step.kind, "choose");
+  const [offer] = hunter.step.groups.flatMap(({ offers }) => offers);
+  hunter.tells({ type: "target", object: offer.object.id });
+  assert.equal(hunter.step.kind, "plan");
+  assert.equal(hunter.step.route.object.id, offer.object.id);
 });
 
-test("the player can change their mind", () => {
-  const hunter = hunterAt(1);
-  hunter.tells({ type: "target", target: offersOf(hunter)[0].target });
-  assert.notEqual(hunter.step.kind, "choose");
-  assert.equal(hunter.tells({ type: "target", target: null }).step.kind, "choose");
+const goesThroughTheAir = ({ step: { route } }) => route?.stages.some(({ isAFlight }) => isAFlight);
+
+test("Igor takes off long before the fireball: the letters after the lamp are only three", () => {
+  const LETTERS_BEFORE_A_TAKEOFF = 3;
+  const letters = [];
+  for (const flyer of games.map(({ object, index }) => hunterOf(object, index)).filter(goesThroughTheAir)) {
+    flyer.obeys().obeysUntil((player) => player.step.kind === "fly" || isAStop(player));
+    if (flyer.step.kind === "fly") letters.push(flyer.situation.falls.length);
+  }
+  assert.ok(letters.length > 0);
+  assert.ok(Math.max(...letters) <= LETTERS_BEFORE_A_TAKEOFF, `${letters}`);
 });
 
-test("the lamp is there to be taken, then the next level tells where the dice are", () => {
-  const hunters = Array.from({ length: 12 }, (_, index) => hunterAt(index + 1)).filter(isChoosing);
-  const lampOf = (hunter) => offersOf(hunter).find(({ object, route }) => object.id === BLACK_LAMP && route.stages.length === 1 && route.deathsInAll === 0);
-  const hunter = hunters.find(lampOf);
-  hunter.tells({ type: "target", target: lampOf(hunter).target }).obeysUntil(({ step }) => step.kind === "take");
-  assert.equal(hunter.drawn.effect, BLACK_LAMP);
-  hunter.takesTheEffectObject().obeysUntil((player) => player.level > 3 && isChoosing(player));
-  assert.equal(hunter.situation.hasTheLamp, true);
-  assert.equal(hunter.situation.state, hunter.state);
+test("a whole flight: the lamp, a thousand bombs above the screen, a death, and the object", () => {
+  const flyers = games.map(({ object, index }) => hunterOf(object, index)).filter(goesThroughTheAir);
+  const COUNTED_TOO_MANY = 8;
+  let found = 0;
+  let flown = 0;
+  for (const flyer of flyers) {
+    const wanted = flyer.game.wantedObject;
+    let hasFlown = false;
+    flyer.obeys().obeysUntil((player) => {
+      if (player.step.kind === "fly" && !hasFlown) {
+        hasFlown = true;
+        player.fliesFor(player.step.bombs, { told: player.step.bombs + COUNTED_TOO_MANY });
+      }
+      return isAStop(player);
+    });
+    flown += hasFlown;
+    if (hasFlown && flyer.step.kind === "promise") {
+      assert.ok([flyer.drawn.effect, flyer.drawn.points].includes(wanted));
+      found++;
+    }
+  }
+  assert.ok(flown >= 2, `${flown} of ${flyers.length}`);
+  assert.ok(found >= flown / 2, `${found} of ${flown}`);
 });

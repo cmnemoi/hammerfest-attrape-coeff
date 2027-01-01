@@ -1,5 +1,6 @@
 import { Chances } from "../domain/chances.js";
 import { isSearching, nextStep } from "../domain/coach.js";
+import { groupsOfObjects } from "../domain/hunt.js";
 import { Journey } from "../domain/journey.js";
 import { livesAtTheStart } from "../domain/quests.js";
 import { keyOf } from "../domain/scan.js";
@@ -7,11 +8,14 @@ import { Stock } from "../domain/stock.js";
 
 export const FIRST_LEVEL = 2;
 /** A game saved by an older version tells its events in another way. */
-const VERSION = 6;
+const VERSION = 7;
 const RARITIES = [5, 6];
 const KINDS = { effects: ["effects"], everything: ["effects", "points"], precise: ["effects", "points"] };
-/** `missingQuests` is null until the player tells them, and `livesToLose` until they want to keep some lives. */
-const DEFAULT_CHOICES = { kinds: "everything", missingQuests: null, livesToLose: null, asksForPlaces: true };
+/**
+ * `missingQuests` is null until the player tells them, `livesToLose` until they want to keep some lives, and
+ * `wantedObject` until they choose one in the advanced mode.
+ */
+const DEFAULT_CHOICES = { kinds: "everything", wantedObject: null, canFly: true, missingQuests: null, livesToLose: null, asksForPlaces: true };
 const DEAF = { stepChanged() {}, learned() {}, searchMoved() {} };
 
 /**
@@ -69,9 +73,24 @@ export class Guide {
     return this.#game.kinds;
   }
 
-  /** The advanced mode. */
+  /** The advanced mode: the player picks one precise object before the game. */
   get picksTheObject() {
     return this.kinds === "precise";
+  }
+
+  /** Its number, or null without one that the quests allow. */
+  get wantedObject() {
+    const objects = groupsOfObjects(this.stock).flatMap((group) => group.objects);
+    return objects.find(({ id }) => id === this.#game.wantedObject)?.id ?? null;
+  }
+
+  /** Above the screen, with the black lamp. */
+  get canFly() {
+    return this.#game.canFly;
+  }
+
+  get canStart() {
+    return this.knowsTheQuests && (!this.picksTheObject || this.wantedObject !== null);
   }
 
   get asksForPlaces() {
@@ -123,7 +142,7 @@ export class Guide {
   /* What the player does */
 
   start() {
-    if (!this.knowsTheQuests) return;
+    if (!this.canStart) return;
     this.#journey = null;
     this.#game = { ...this.#game, hasStarted: true, answers: [] };
     this.#changeStep();
@@ -182,8 +201,9 @@ export class Guide {
       levels: this.#levels,
       stock: this.stock,
       wanted: { kinds: KINDS[this.kinds], rarities: RARITIES },
-      /** The player chooses among the objects that are within reach, instead of taking the easiest one. */
-      picksTheObject: this.picksTheObject,
+      /** The only object that the player wants, instead of the easiest one. */
+      wantedObject: this.picksTheObject ? this.wantedObject : null,
+      canFly: this.canFly,
       missingQuests: this.missingQuests,
       livesToLose: this.#game.keepsTheirLives ? 0 : this.livesToLose,
       asksForPlaces: this.asksForPlaces,
@@ -251,8 +271,8 @@ function newGame(kept = {}) {
 }
 
 /** They stay for the next game. */
-function choicesOf({ kinds, missingQuests, livesToLose, asksForPlaces }) {
-  return { kinds, missingQuests, livesToLose, asksForPlaces };
+function choicesOf({ kinds, wantedObject, canFly, missingQuests, livesToLose, asksForPlaces }) {
+  return { kinds, wantedObject, canFly, missingQuests, livesToLose, asksForPlaces };
 }
 
 /** They stay true when the tool changes. */

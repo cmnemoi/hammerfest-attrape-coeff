@@ -162,10 +162,24 @@ test("a link that nobody can follow, and a text that is not a profile, are two t
   assert.ok(!guide.knowsTheQuests);
 });
 
-test("only the advanced mode lets the player choose their object, and it stays for the next game", async () => {
+test("in the advanced mode, the player chooses their object before the game, and it stays for the next one", async () => {
   const table = new Table().withQuests();
-  assert.equal(table.guide.picksTheObject, false);
-  table.guide.choose({ kinds: "precise" });
-  table.guide.startAgain();
-  assert.equal(table.guide.picksTheObject, true);
+  const { guide } = table;
+  assert.equal(guide.picksTheObject, false);
+  guide.choose({ kinds: "precise" });
+  assert.equal(guide.canStart, false);
+  const [wanted] = guide.stock.effects.candidates.filter(({ rarity }) => rarity === 5);
+  guide.choose({ wantedObject: wanted.id });
+  guide.start();
+  guide.startAgain();
+  assert.equal(guide.picksTheObject, true);
+  assert.equal(guide.wantedObject, wanted.id);
+});
+
+test("an object that the quests do not allow is not chosen any more", async () => {
+  const { guide } = new Table().withQuests();
+  const NOT_RARE_ENOUGH = guide.stock.effects.candidates.find(({ rarity }) => rarity < 5).id;
+  guide.choose({ kinds: "precise", wantedObject: NOT_RARE_ENOUGH });
+  assert.equal(guide.wantedObject, null);
+  assert.equal(guide.canStart, false);
 });
