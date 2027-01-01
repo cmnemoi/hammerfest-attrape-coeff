@@ -1,0 +1,56 @@
+[tools]
+node = "22.24.0"
+python = "3.14.11" # for the lab, and the checks of the workflows
+uv = "0.14.0"
+prek = "0.6.2"
+
+[env]
+_.python.venv = { path = ".venv", create = true }
+HAMMERFEST_TAS_AI = "{{ get_env(name='HAMMERFEST_TAS_AI', default=config_root ~ '/../hammerfest-tas-ai') }}"
+
+[tasks.install]
+description = "Install the Python packages and the git hooks"
+dir = "{{config_root}}"
+run = ["uv sync --locked", "prek install"]
+
+[tasks.start]
+description = "Open the tool on http://localhost:8000"
+dir = "{{config_root}}"
+run = "npm start"
+
+[tasks.lint]
+description = "Run the checks of .pre-commit-config.yaml on every file"
+dir = "{{config_root}}"
+run = "prek run --all-files --show-diff-on-failure"
+
+[tasks.format]
+description = "Format the Python code, and fix what ruff can fix"
+dir = "{{config_root}}"
+run = ["uv run --locked ruff check --fix .", "uv run --locked ruff format ."]
+
+[tasks.test]
+description = "Test the tool and its server"
+dir = "{{config_root}}"
+run = "npm test"
+
+[tasks.check]
+description = "Run the checks of the CI that do not need hammerfest-tas-ai"
+depends = ["lint", "test"]
+
+[tasks."test:lab"]
+description = "Test the lab with the source of the game (needs hammerfest-tas-ai)"
+dir = "{{config_root}}"
+env = { PYTHONPATH = "{{env.HAMMERFEST_TAS_AI}}/simulator:{{env.HAMMERFEST_TAS_AI}}/tas:{{env.HAMMERFEST_TAS_AI}}/hammerfest-tas/src" }
+run = "uv run --locked pytest"
+
+[tasks.prove]
+description = "A robot plays the real game and checks the promises: mise run prove 205 (needs the setup of hammerfest-tas-ai)"
+dir = "{{config_root}}"
+env = { PYTHONPATH = "{{env.HAMMERFEST_TAS_AI}}/simulator:{{env.HAMMERFEST_TAS_AI}}/tas:{{env.HAMMERFEST_TAS_AI}}/hammerfest-tas/src" }
+run = "uv run --locked python lab/prove.py"
+
+[tasks.lab]
+description = "Run a script that reads the real game: mise run lab lab/write_catalogue.py (needs hammerfest-tas-ai)"
+dir = "{{config_root}}"
+env = { PYTHONPATH = "{{env.HAMMERFEST_TAS_AI}}/simulator:{{env.HAMMERFEST_TAS_AI}}/tas:{{env.HAMMERFEST_TAS_AI}}/hammerfest-tas/src" }
+run = "uv run --locked python"

@@ -16,6 +16,20 @@ concurrency:
 permissions: {}
 
 jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: uv sync --locked
+      - run: mise run lint
+
   test:
     name: Test
     runs-on: ubuntu-24.04
@@ -26,7 +40,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker run --rm --volume "$PWD:/tool:ro" --workdir /tool node:22-alpine npm test
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
+      - run: mise run test
 
   image:
     name: Build the image, and open the page
@@ -60,15 +75,14 @@ jobs:
           submodules: recursive
           persist-credentials: false
       - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
-        with:
-          install: false
-      - run: mise exec uv@0.14.0 -- uv run --no-project --python 3.14 --with pytest==9.2.0 pytest lab
+      - run: uv sync --locked
+      - run: mise run test:lab
         env:
-          PYTHONPATH: hammerfest-tas-ai/simulator:hammerfest-tas-ai/tas:hammerfest-tas-ai/hammerfest-tas/src
+          HAMMERFEST_TAS_AI: ${{ github.workspace }}/hammerfest-tas-ai
 
   push-image:
     name: Push the image
-    needs: [test, image]
+    needs: [lint, test, image]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
