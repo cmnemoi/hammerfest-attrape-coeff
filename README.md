@@ -1,59 +1,59 @@
-# Attrape-coeff
+# hammerfest-attrape-coeff
 
-A tool for [Hammerfest](https://eternalfest.net). It tells a player what to do, one step at a time, so that an object of coefficient 5 or 6 appears. The player needs no mod: they only tell what they see.
+[![CI/CD](https://github.com/cmnemoi/hammerfest-attrape-coeff/actions/workflows/ci-cd.yaml/badge.svg?branch=main)](https://github.com/cmnemoi/hammerfest-attrape-coeff/actions/workflows/ci-cd.yaml)
+[![prek](https://img.shields.io/badge/hooks-prek-blue)](https://prek.j178.dev/)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-[Try it online](https://claude.ai/artifact/7ZSby3Rm3kzhjZnrfhca7u), or read [how to use it](docs/choose-an-object.md) and [what rolls the dice](docs/what-rolls-the-dice.md). The page is in French.
+A web page, written with an AI agent, that helps you get a rare object in
+[Hammerfest](https://eternalfest.net). You play the normal game, without a mod.
 
-## Open it on your computer
+![Two cards of the page, in French. The first one shows level 2 and asks where the letter lands. The second one announces a watermelon daruma of coefficient 5, 12 seconds after the start of the level.](docs/assets/attrape-coeff.webp)
 
-You need Node 22. There is nothing to install.
+- Hammerfest draws its objects with dice. You tell the page which objects and
+  letters you see in levels 2 and 3, and it works out where the dice are.
+- It then tells you how many bombs to explode and when to leave, so that an object
+  of coefficient 5 or 6 appears before level 7.
+- In simulated games, with the mistakes of a player and 6 lives to lose, about one
+  game out of two gave such an object.
 
-```bash
-npm start
+[Try it](https://claude.ai/artifact/7ZSby3Rm3kzhjZnrfhca7u), and read
+[how to play with it](docs/choose-an-object.md). The page is in French.
+
+To open it on your computer, install
+[mise](https://mise.jdx.dev/getting-started.html), then go to
+<http://localhost:8000>:
+
+```console
+mise trust
+mise run start
 ```
 
-Then open <http://localhost:8000>.
+To watch a program play the whole game, see
+[hammerfest-tas-ai](https://github.com/cmnemoi/hammerfest-tas-ai).
 
-## Put it online
+## Documentation
 
-The server has no dependency. It sends the page, and asks Eternalfest for the profile of a player: a browser does not let the page do it. `HOST` and `PORT` tell where it listens. Put a proxy with HTTPS in front of it.
+- [Choose the next rare object](docs/choose-an-object.md) in a game that you play
+- [Put the tool online](docs/put-online.md)
+- [Check the tool in the real game](docs/check-in-the-real-game.md) with a robot
+- [Commands and files](docs/commands-and-files.md)
+- [What rolls the dice](docs/what-rolls-the-dice.md), event by event
 
-```bash
-docker build --tag attrape-coeff .
+## How to contribute
+
+Install [mise](https://mise.jdx.dev/getting-started.html), fork the repository,
+and run the checks:
+
+```console
+mise trust
+mise run install
+mise run check
 ```
 
-```bash
-docker run --publish 8000:8000 attrape-coeff
-```
+They do not need the real game. `mise run install` also adds git hooks: they lint
+each commit, and run the tests before each push.
 
-Each commit on `main` that passes the tests pushes the image to `ghcr.io/cmnemoi/hammerfest-attrape-coeff`. Then the CI deploys it with `compose.prod.yaml`, once the repository has the variables `VPS_HOST`, `VPS_PORT` and `VPS_USER`, and the secret `VPS_SSH_KEY`. The server must hold a file `~/compose.vps.yaml` that publishes the port 8000 of `website`.
+## Credits
 
-The folder `site/` also works alone, on any host of static files. The player must then paste their profile page, because nothing can follow its link.
-
-## Test it
-
-```bash
-npm test
-```
-
-## Find your way in the code
-
-| Folder | What it has | What it may import |
-|---|---|---|
-| `site/domain/` | The dice, the levels, the quests and the choice of a route. Only calculations | Nothing |
-| `site/application/` | The game that the tool follows, and the reading of a profile. It receives the memory, the search and the source of profiles | `domain` |
-| `site/adapters/` | These three, with a browser | `application`, `domain` |
-| `site/page/` | The cards and the screen. `main.js` puts everything together | `application`, `domain` |
-| `server/` | The small server | Nothing |
-
-`tests/architecture.test.js` checks these imports.
-
-- To add a step, add its card in `site/page/cards.js`.
-- To add something that rolls the dice, add its cost in `site/domain/costs.js`.
-- `site/domain/catalogue.js` comes from the files of the game: `lab/write_catalogue.py` writes it.
-- [`lab/`](lab/README.md) links the tool to the real game: a robot plays it and checks the promises.
-- `advise.js` is the tool without its page, for this robot. It reads one JSON list of events per line.
-
-## Who made what
-
-The drawings in `site/pictures/` come from Hammerfest, by Motion Twin. The fonts have their own license, next to them. The code is under the [Apache License 2.0](LICENSE).
+Motion Twin drew the pictures of `site/pictures/` for Hammerfest. The licenses of
+the fonts are in `site/fonts/`.

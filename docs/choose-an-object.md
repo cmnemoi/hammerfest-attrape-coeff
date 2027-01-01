@@ -8,7 +8,7 @@ The tool gives one order or asks one question at a time. Do what the card says, 
 
 1. In the options of the game, turn off the details and the shaking.
 2. Check that the game runs at 40 frames per second. The key F shows it.
-3. Open the tool: with `npm start` it is on <http://localhost:8000>.
+3. Open the tool: `mise run start` puts it on <http://localhost:8000>.
 4. Choose what you look for. In games that we simulated, with the small mistakes of a player, about one game out of two gave an object of coefficient 5 or 6.
 5. Give your profile: the tool does not start without it. On your profile page of Eternalfest, press Ctrl + A, then Ctrl + C. Come back to the tool and press Ctrl + V. You can also choose the page that you saved with Ctrl + S.
 
