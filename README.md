@@ -16,7 +16,7 @@ A web page, written with an AI agent, that helps you get a rare object in
 - In simulated games, with the mistakes of a player and 6 lives to lose, about one
   game out of two gave such an object.
 
-[Try it](https://claude.ai/artifact/7ZSby3Rm3kzhjZnrfhca7u), and read
+[Try it](https://attrape-coeff.cmnemoi.com), and read
 [how to play with it](docs/choose-an-object.md). The page is in French.
 
 To open it on your computer, install
