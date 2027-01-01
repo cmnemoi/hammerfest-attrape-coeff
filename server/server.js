@@ -24,7 +24,8 @@ const HEADERS = { "Cache-Control": "no-cache", "X-Content-Type-Options": "nosnif
 export function serverWith({ itemsOf }) {
   return createServer(async (request, response) => {
     if (!["GET", "HEAD"].includes(request.method)) return refuse(response, 405);
-    const { pathname } = new URL(request.url, "http://tool");
+    const pathname = URL.parse(request.url, "http://tool")?.pathname;
+    if (!pathname) return refuse(response, 400);
     const player = pathname.match(PROFILE)?.[1];
     try {
       await (player ? sendTheItems(response, () => itemsOf(player)) : sendAFile(request, response, pathname));

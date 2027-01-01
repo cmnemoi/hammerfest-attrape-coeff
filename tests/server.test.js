@@ -48,6 +48,11 @@ test("nothing outside of the page is served", async () => {
   }
 });
 
+test("an address that means nothing does not stop the server", async () => {
+  for (const path of ["//", "http://[", "//:0"]) assert.equal((await get(path)).status, 400, path);
+  assert.equal((await get("/")).status, 200);
+});
+
 test("the server only reads", async () => {
   assert.equal((await get("/", { method: "POST" })).status, 405);
 });
