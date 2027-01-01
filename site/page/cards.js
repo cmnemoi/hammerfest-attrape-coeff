@@ -121,8 +121,8 @@ export const CARDS = {
   wait: () => [title("Je cherche encore"), hint("Reste en pause quelques secondes.")],
 
   over: (_step, _situation, guide) => [
-    title("On ne peut plus viser à partir d'ici"),
-    hint("Les pommes du niveau 7 font avancer le hasard sans arrêt."),
+    title("C'est raté pour cette partie"),
+    hint("Je ne vois aucun objet à portée, et dès le niveau 7 les pommes font avancer le hasard sans arrêt. Pas la peine de continuer."),
     main("Nouvelle partie", () => guide.startAgain()),
   ],
 };

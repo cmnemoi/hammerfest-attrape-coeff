@@ -18,7 +18,7 @@ const LEAST_CERTAINTY_FOR_A_LETTER = 0.05;
  * - `die`: explode about some `bombs` far from the enemies, then let the fireball kill Igor, who gets one more minute here
  * - `leave` after some `bombs`, to follow the `route`, if there is one
  * - `promise`: the `object` must appear now. Then `won`
- * - `wait` for the search, or `over`
+ * - `wait` for the search, or `over` when no object can appear any more
  */
 export function nextStep(situation, game) {
   const { stock, wanted, asksForPlaces } = game;
@@ -32,7 +32,8 @@ export function nextStep(situation, game) {
   const isHurried = enemies > 0 && canHurry(situation) && route?.stages[0].pace === "fast";
   const question = enemies === 0 || isHurried ? null : nextQuestion(situation, asksForPlaces);
   if (question) return { ...question, route };
-  if (isSearching(situation) && level > situation.request.level) return { kind: "wait" };
+  if (mustWaitForTheSearch(situation)) return { kind: "wait" };
+  if (isHopeless(situation, route)) return { kind: "over" };
   if (route?.deaths > 0) return { kind: "die", bombs: route.stages[0].bombs, enemies, route };
   if (enemies === 0) return { kind: "leave", bombs: route?.stages[0].bombs ?? 0, route };
   const isAfterTheStars = !isHurried && situation.falls.length < LETTERS_OF_A_LEVEL;
@@ -63,6 +64,22 @@ export function afterALetter(number, cell, { falls }) {
 
 export function isSearching({ request, phase }) {
   return phase === "searching" && request !== null;
+}
+
+/** The player goes on during a search, unless the last level is clear: only the search can tell if they must leave it. */
+function mustWaitForTheSearch(situation) {
+  const isLeavingTheLastLevel = situation.level === LAST_LEVEL && situation.enemies === 0;
+  return isSearching(situation) && (situation.level > situation.request.level || isLeavingTheLastLevel);
+}
+
+/**
+ * The next level is only worth it when an object is sure to be there: its apples roll the dice all the time. In simulated
+ * games, the last fight still brought one within reach 1 time out of 8.
+ */
+function isHopeless(situation, route) {
+  const { level, enemies, isSure } = situation;
+  const canStillFightForAnObject = enemies > 0 && isSure;
+  return level === LAST_LEVEL && !route && !canStillFightForAnObject && !isSearching(situation);
 }
 
 function promisedBy({ phase, promise, expected, isSure, falls }, { stock, wanted }) {

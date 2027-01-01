@@ -37,6 +37,8 @@ The exact places are hard to read. To tell only the names at level 2, untick "Mo
 
 The tool prefers a long series of bombs here to an object in a later level. When the card warns about the fireball, dodge it until the end of the series. That lasts 25 seconds at most.
 
+Once level 6 is clear, the tool stops when no object is within reach for level 7. Start a new game then: from level 7, the apples roll the dice at each frame, and nobody can aim any more.
+
 In level 6, do not go through the blue ray at the bottom left. Igor then throws blue bombs, and they never roll the dice.
 
 ## Lose a life to stay longer

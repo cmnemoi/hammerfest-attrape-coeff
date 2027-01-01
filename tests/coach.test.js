@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { afterAFight, afterALetter } from "../site/domain/coach.js";
 import { COSTS, ROLLS_TO_KILL } from "../site/domain/costs.js";
 import { gameAt } from "./games.js";
-import { CLUMSY, PRECISE, Player } from "./players.js";
+import { BRAVE, CLUMSY, PRECISE, Player } from "./players.js";
 
 const LAST_LEVEL = 7;
 const start = () => gameAt(2).beforeTheEntry;
@@ -66,6 +66,33 @@ test("when the tool knows the dice, it never asks for a letter before the second
   const player = whoKnowsTheDice().fights().leavesAfter(0);
   if (player.step.kind === "letter") assert.equal(player.step.number, 2);
   assert.equal(player.tells({ type: "late" }).step.kind, "letter");
+});
+
+test("nobody goes to level 7 without an object to find there", () => {
+  const games = Array.from({ length: 20 }, (_, index) => new Player((index + 1) * 1_234_567, BRAVE).obeysUntil(isOver));
+  const failures = games.filter(({ step }) => step.kind === "over");
+  assert.ok(failures.length > 0);
+  for (const { level } of failures) assert.ok(level < LAST_LEVEL);
+});
+
+test("the last fight of level 6 can still bring an object within reach", () => {
+  const isStuck = ({ level, situation, step }) => level === 6 && situation.isSure && !step.route && ["kill", "over"].includes(step.kind);
+  const stuck = Array.from({ length: 20 }, (_, index) => new Player((index + 1) * 1_234_567, PRECISE).obeysUntil((player) => isStuck(player) || isOver(player))).filter(isStuck);
+  assert.ok(stuck.length > 0);
+  for (const player of stuck) {
+    assert.equal(player.step.kind, "kill");
+    assert.ok(player.fights(player.step).step.route || player.step.kind === "over");
+  }
+});
+
+test("whoever loses the dice in level 6 has nothing left to do there", () => {
+  const isLeavingLevel6 = ({ level, step }) => level === 6 && step.kind === "leave";
+  const players = Array.from({ length: 20 }, (_, index) =>
+    new Player((index + 1) * 1_234_567, PRECISE).obeysUntil((player) => isLeavingLevel6(player) || isOver(player)),
+  );
+  const leaving = players.filter(isLeavingLevel6);
+  assert.ok(leaving.length > 0);
+  for (const player of leaving) assert.deepEqual(player.tells({ type: "lostCount" }).step, { kind: "over" });
 });
 
 test("when the tool is not sure, it asks for the objects before the places", () => {
