@@ -100,6 +100,14 @@ fieldset { gap: 10px; }
 
 .picture { display: inline-block; flex: none; width: var(--size); height: var(--size); background: url("pictures/objects.webp") calc(-1 * var(--column) * var(--size)) calc(-1 * var(--row) * var(--size)) / calc(16 * var(--size)) auto no-repeat; }
 .bubble { background-image: url("pictures/letters.webp"); background-size: calc(7 * var(--size)) auto; }
+.targets { display: grid; gap: 8px; }
+.targets h3 { margin: 8px 0 0; font: 700 1.15rem/1.2 var(--title); }
+.target { display: flex; align-items: center; gap: 12px; padding: 8px 12px; text-align: left; line-height: 1.35; }
+.target span { min-width: 0; }
+.target .picture { flex: none; }
+.target strong, .target small { display: block; }
+.target small { color: var(--soft); }
+
 .objects { display: grid; grid-auto-rows: 68px; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 4px; max-height: min(56vh, 520px); overflow-y: auto; padding: 8px; border: 2px solid var(--line); border-radius: 12px; background: var(--sheet); scrollbar-color: var(--red) transparent; }
 .objects button, .letters button { display: grid; place-items: center; padding: 0; border-color: transparent; background: none; }
 .objects button:hover, .objects button:focus-visible, .letters button:hover { border-color: var(--red); background: #fff; }

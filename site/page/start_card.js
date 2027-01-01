@@ -2,6 +2,7 @@
 import { addressOfTheProfile } from "../application/profile.js";
 import { FIRST_LEVEL } from "../application/guide.js";
 import catalogue from "../domain/catalogue.js";
+import { BLACK_LAMP } from "../domain/costs.js";
 import { MEDIUM, SMALL, hint, labelled, list, main, make, quiet, stepper, title, warning } from "./elements.js";
 import { pictureOf } from "./pictures.js";
 import { drawingOf } from "./scenery.js";
@@ -10,9 +11,10 @@ import { livesInWords, missingInWords } from "./words.js";
 const GOALS = [
   ["everything", "N'importe quel objet", "environ 1 partie sur 2"],
   ["effects", "Un objet à effet", "environ 1 partie sur 4"],
+  ["precise", "Mode avancé : l'objet que je choisis", "tu le prends dans une liste, mais il faut des dizaines de bombes et souvent des vies"],
 ];
 /** Some of the objects of coefficient 5 or 6 that the player can find. */
-const EXAMPLES = { everything: [1076, 17, 1002, 112], effects: [112, 34, 97, 106] };
+const EXAMPLES = { everything: [1076, 17, 1002, 112], effects: [112, 34, 97, 106], precise: [BLACK_LAMP] };
 
 export function startCard(guide, reader) {
   return [

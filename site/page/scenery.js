@@ -9,6 +9,8 @@ export const POSES = {
   kill: "igor-throws",
   die: "igor-falls",
   leave: "igor-walks",
+  choose: "igor-stands",
+  take: "igor-laughs",
   promise: "igor-laughs",
   won: "igor-wins",
   wait: "igor-stands",

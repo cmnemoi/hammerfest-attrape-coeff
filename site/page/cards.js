@@ -7,6 +7,7 @@ import { seriesOf, waysToTellTheBombs } from "./bombs.js";
 import { MEDIUM, SMALL, act, hint, main, make, quiet, stepper, title, titleWithANumber, warning } from "./elements.js";
 import { isFirstInItsLevel, nameOf, objectNumbered, objectPicker, prize } from "./objects.js";
 import { bubbleOf, pictureOf } from "./pictures.js";
+import { targetsOf } from "./targets.js";
 import { countOfBombs, fightInWords, letterOnTheBubble, orderToDie, orderToKill, orderToLeave, whenToKill, whereALetterLands, whichLetter } from "./words.js";
 
 const LAST_LEVEL = 6;
@@ -77,19 +78,37 @@ export const CARDS = {
       done,
       ...(isAfterTheStars ? [quiet("Tout est mort avant la deuxième lettre", () => guide.answer("mort avant la deuxième lettre", { type: "clearedEarly" }))] : []),
       ...(isHurried ? [quiet("Le premier objet est là et je n'ai pas fini", tooLate)] : []),
+      ...wayToChange(situation.target, guide),
     ];
   },
 
-  die: ({ bombs, enemies }, _situation, guide) => [
+  choose: ({ groups }, _situation, guide) => [
+    title("Quel objet veux-tu ?"),
+    hint("Reste en pause et prends ton temps. Ceux-là sont à portée, avec tout ce qu'il faut faire pour les avoir."),
+    ...targetsOf(groups, guide),
+    quiet("Aucun, je passe au niveau suivant", () => guide.answer("aucun objet choisi", { type: "passing" })),
+  ],
+
+  take: ({ object }, _situation, guide) => [
+    title("Prends la lampe noire"),
+    prize(object),
+    hint("C'est le premier objet de ce niveau. Touche-le dès qu'il apparaît, sans poser de bombe. Ensuite, ne perds plus de vie : Igor perdrait la lampe."),
+    main("Je l'ai prise", () => guide.answer("lampe noire prise", { type: "effectTaken", object: object.id })),
+    quiet("Je l'ai ratée", () => guide.answer("lampe noire ratée", { type: "effectLeft" })),
+    quiet("C'est un autre objet", () => guide.answer("un autre objet est apparu", { type: "denied" })),
+  ],
+
+  die: ({ bombs, enemies }, { target }, guide) => [
     bombs > 0 ? titleWithANumber(orderToDie(bombs), bombs) : title(orderToDie(bombs)),
     hint(`${bombs > 0 ? "À quelques bombes près, ça va : la lettre d'après me recale. " : ""}Quand Igor meurt, la boule de feu te laisse une minute de plus dans le niveau. ${enemies === 1 ? "Garde l'ennemi en vie, et pose tes bombes loin de lui." : "Garde les ennemis en vie, et pose tes bombes loin d'eux."}`),
     ...seriesOf(bombs, "attends la boule de feu"),
     ...waysToTellTheBombs(bombs, "C'est fait, la boule de feu m'a tué", (count) => guide.answer(`${countOfBombs(count)} à peu près, une vie en moins`, ...afterADeath({ bombs: count })), "J'en ai fait exploser bien plus ou bien moins"),
     quiet(enemies === 1 ? "J'ai tué l'ennemi" : "J'ai tué les ennemis", () => guide.answer("ennemis morts trop tôt", { type: "aboutBombs", count: bombs }, ...afterAFight({ bombs: 0, letters: 0, deaths: enemies }))),
     quiet("Je ne veux plus perdre de vie", () => guide.keepTheOtherLives()),
+    ...wayToChange(target, guide),
   ],
 
-  leave: ({ bombs, route }, { level }, guide) => {
+  leave: ({ bombs, route }, { level, target }, guide) => {
     const leave = (count) => guide.answer(`${countOfBombs(count)}, niveau ${level + 1}`, ...Array(count).fill({ type: "bomb" }), { type: "departure" });
     return [
       bombs > 0 ? titleWithANumber(orderToLeave(bombs), bombs) : title(orderToLeave(bombs)),
@@ -98,6 +117,7 @@ export const CARDS = {
       ...(bombs > 0 && level === LEVEL_OF_THE_RAY ? [warning("Ne traverse pas le rayon bleu, en bas à gauche : les bombes bleues ne comptent pas.")] : []),
       ...(route && !route.isCalm ? [warning("La boule de feu arrivera avant la fin. Esquive-la : si Igor meurt, le compte est faux.")] : []),
       ...waysToTellTheBombs(bombs, `C'est fait, je suis au niveau ${level + 1}`, leave),
+      ...wayToChange(target, guide),
     ];
   },
 
@@ -125,6 +145,11 @@ export const CARDS = {
     main("Nouvelle partie", () => guide.startAgain()),
   ],
 };
+
+/** In the advanced mode. */
+function wayToChange(target, guide) {
+  return target ? [quiet("Viser un autre objet", () => guide.answer("on change d'objectif", { type: "target", target: null }))] : [];
+}
 
 /** A glance at the object is enough to know that the count is right. */
 function whatMustAppear({ effect }, guide) {

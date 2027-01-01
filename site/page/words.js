@@ -59,6 +59,18 @@ export function leftInWords(bombs, whatIsNext) {
   return bombs === 0 ? `C'est le compte : ${whatIsNext}.` : `Après chaque série, mets en pause et coche-la : tu n'as jamais à compter plus loin. Encore ${countOfBombs(bombs)}.`;
 }
 
+/** What the player must do to reach an object. */
+export function effortInWords({ bombsInAll, deathsInAll, stages, seconds }) {
+  const SECONDS_IN_A_MINUTE = 60;
+  const parts = [countOfBombs(bombsInAll), ...(deathsInAll > 0 ? [`${deathsInAll} ${deathsInAll === 1 ? "mort" : "morts"}`] : []), `niveau ${stages.at(-1).level + 1}`];
+  return `${parts.join(", ")}, environ ${Math.ceil(seconds / SECONDS_IN_A_MINUTE)} min`;
+}
+
+/** Players who know how the game draws its objects compare them with it. */
+export function distanceInWords(rolls) {
+  return `à ${rolls.toLocaleString("fr-FR")} ${rolls === 1 ? "lancer" : "lancers"} de dés`;
+}
+
 export function missingInWords(quests) {
   if (quests === 0) return "Tu as fini toutes celles qui comptent ici.";
   return quests === 1 ? "Il t'en manque une. J'en tiens compte." : `Il t'en manque ${quests}. J'en tiens compte.`;
