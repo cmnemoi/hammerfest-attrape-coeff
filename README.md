@@ -26,6 +26,8 @@ docker build --tag attrape-coeff .
 docker run --publish 8000:8000 attrape-coeff
 ```
 
+Each commit on `main` that passes the tests pushes the image to `ghcr.io/cmnemoi/hammerfest-attrape-coeff`. Then the CI deploys it with `compose.prod.yaml`, once the repository has the variables `VPS_HOST`, `VPS_PORT` and `VPS_USER`, and the secret `VPS_SSH_KEY`. The server must hold a file `~/compose.vps.yaml` that publishes the port 8000 of `website`.
+
 The folder `site/` also works alone, on any host of static files. The player must then paste their profile page, because nothing can follow its link.
 
 ## Test it

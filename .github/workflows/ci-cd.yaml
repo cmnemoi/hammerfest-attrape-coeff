@@ -1,0 +1,112 @@
+name: CI/CD
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  # Build the image again each week, on a patched node.
+  schedule:
+    - cron: "0 5 * * 1"
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  # Never stop a deployment halfway.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions: {}
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker run --rm --volume "$PWD:/tool:ro" --workdir /tool node:22-alpine npm test
+
+  image:
+    name: Build the image, and open the page
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag attrape-coeff .
+      - run: docker run --detach --publish 8000:8000 attrape-coeff
+      - run: curl --silent --show-error --fail --retry 10 --retry-delay 1 --retry-all-errors http://localhost:8000/ | grep "Attrape-coeff"
+
+  push-image:
+    name: Push the image
+    needs: [test, image]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          pull: true
+          push: true
+          tags: |
+            ghcr.io/cmnemoi/hammerfest-attrape-coeff:${{ github.sha }}
+            ghcr.io/cmnemoi/hammerfest-attrape-coeff:main
+
+  deploy:
+    name: Deploy
+    needs: push-image
+    # The tool stays offline until the repository knows its server.
+    if: vars.VPS_HOST != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    environment:
+      name: production
+      url: https://attrape-coeff.cmnemoi.com/
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345 # v1.0.0
+        with:
+          host: ${{ vars.VPS_HOST }}
+          port: ${{ vars.VPS_PORT }}
+          username: ${{ vars.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: compose.prod.yaml
+          target: ~/www
+      - uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        with:
+          host: ${{ vars.VPS_HOST }}
+          port: ${{ vars.VPS_PORT }}
+          username: ${{ vars.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          envs: IMAGE_TAG
+          script: |
+            set -euo pipefail
+            cd ~/www
+            docker compose -f compose.prod.yaml -f ~/compose.vps.yaml pull
+            docker compose -f compose.prod.yaml -f ~/compose.vps.yaml up -d --remove-orphans
+            docker image prune -f
+      - name: Check that the tool answers
+        run: curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 3 --output /dev/null https://attrape-coeff.cmnemoi.com/

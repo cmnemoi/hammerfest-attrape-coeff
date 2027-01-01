@@ -1,0 +1,29 @@
+name: attrape-coeff
+
+services:
+  website:
+    image: ghcr.io/cmnemoi/hammerfest-attrape-coeff:${IMAGE_TAG:-main}
+    container_name: attrape-coeff-website
+    # The server publishes this port itself, with a compose file of its own.
+    expose: ["8000"]
+    restart: unless-stopped
+    stop_grace_period: 10s
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --spider http://127.0.0.1:8000/ || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128M
+          pids: 100
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    security_opt:
+      - no-new-privileges:true

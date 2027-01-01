@@ -1,0 +1,26 @@
+# Weekly updates, one pull request per ecosystem.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Leave time to spot a compromised release.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      github-actions:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    # Leave time to spot a compromised release.
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
