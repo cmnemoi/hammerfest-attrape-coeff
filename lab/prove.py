@@ -1,9 +1,9 @@
 """Proves that the tool works: a robot plays the real game, tells the tool only what the screen shows, and follows its advice.
 
-python lab/prove.py [--choose] GAME... (needs setup, a few minutes per game)
+python lab/prove.py [--want=OBJECT] GAME... (needs setup, a few minutes per game)
 
-A GAME is any number: it chooses the seed of the dice. With --choose, the robot picks its object as in the advanced mode:
-it takes the black lamp first, when it can.
+A GAME is any number: it chooses the seed of the dice. With --want, the robot only wants the object with this number, as
+in the advanced mode, and follows the whole plan: it can take the black lamp, then fly above the screen.
 
 The robot kills the enemy of level 2 with real bombs. In the next levels it throws them out of the level at once.
 """
@@ -17,7 +17,7 @@ from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from itertools import pairwise
+from itertools import cycle, pairwise
 from pathlib import Path
 from typing import ClassVar
 
@@ -52,6 +52,7 @@ WATCHED_BY_THE_ROBOT = WATCHED | {
     "igor_is_dying": f"{IGOR}::fl_kill",
     "enemies": f"{GAME}::lists::16::length",
     **{f"bomb{index}": f"{GAME}::lists::5::{index}::uniqId" for index in range(BOMBS_AT_ONCE)},
+    "bombs_at_once": f"{IGOR}::maxBombs",
     "igor_x": f"{IGOR}::x",
     "igor_y": f"{IGOR}::y",
     **{f"enemy{index}_{part}": f"{ENEMIES}::{index}::{part}" for index in range(MOST_ENEMIES) for part in ("x", "y")},
@@ -76,6 +77,15 @@ FRAMES_PER_BOMB_WITH_THE_LAMP = 20
 SAFE_PLACES = {3: (60, 175), 6: (330, 395)}
 """In level 3, the points object appears where Igor arrives. In level 6, Igor throws blue bombs once he has gone through
 the ray, and a blue bomb never rolls the dice."""
+TAKEOFFS = {3: (140, 115), 4: (200, 210), 5: (320, 110), 6: (230, 115)}
+"""On a high platform of each level."""
+JUMP = [Hold("U", 2), Hold("", 12)]
+HIGH = -40
+FRAMES_ASIDE = 12
+FRAMES_ASIDE_TO_CLIMB = 9
+SHARE_OF_BOMBS_MISCOUNTED_IN_THE_AIR = 0.01
+WALK_OVER_AN_OBJECT = [Hold("L", 8), Hold("R", 8)]
+"""Igor only takes an object when he comes in its place."""
 FARTHEST_STEP = 40
 MOST_BOMBS_MISCOUNTED = 3
 """Before a death, when a person loses count."""
@@ -91,6 +101,10 @@ type Keys = list[Hold]
 
 
 class TheFireballIsComing(Exception):
+    """Before the end of the bombs."""
+
+
+class IgorFellFromTheSky(Exception):
     """Before the end of the bombs."""
 
 
@@ -148,11 +162,12 @@ class Robot:
             "kill": self._kill_everyone,
             "die": self._die_with_the_fireball,
             "leave": self._leave_after_the_bombs,
-            "choose": self._choose_an_object,
+            "plan": self._agree_to_the_plan,
+            "fly": self._fly_above_the_screen,
             "take": self._take_the_lamp,
         }
         self._adviser.tell()
-        while (step := self._adviser.answer["step"])["kind"] in ways_to_do:
+        while (step := self._adviser.answer["step"])["kind"] in ways_to_do and not _is_lost(step):
             print(f"  level {self._now.picture['level']:.0f}: {_in_words(step)}")
             ways_to_do[step["kind"]](step)
         if step["kind"] != "promise":
@@ -160,26 +175,47 @@ class Robot:
             return None
         return self._shows(step["object"])
 
-    def _choose_an_object(self, step: dict) -> None:
-        """The robot cannot dodge the fireball, and prefers the lamp, then the shortest way."""
-        offers = [offer for group in step["groups"] for offer in group["offers"] if offer["route"]["isCalm"]]
-        if not offers:
-            self._adviser.tell({"type": "passing"})
-            return
-        chosen = min(offers, key=lambda offer: (offer["object"]["id"] != BLACK_LAMP, offer["route"]["seconds"]))
-        route = chosen["route"]
-        print(f"  {len(offers)} objects within reach, the robot chooses {chosen['object']['name']}")
-        print(f"  {route['bombsInAll']} bombs and {route['deathsInAll']} deaths, {chosen['rolls']} rolls away")
-        self._adviser.tell({"type": "target", "target": chosen["target"]})
+    def _agree_to_the_plan(self, step: dict) -> None:
+        route = step["route"]
+        print(
+            f"  the plan: {route['bombsInAll']} bombs and {route['deathsInAll']} deaths in {route['seconds'] / 60:.0f} min"
+        )
+        for stage in route["stages"]:
+            print(f"    {_stage_in_words(stage)}")
+        self._adviser.tell({"type": "agreed"})
+
+    def _fly_above_the_screen(self, step: dict) -> None:
+        """Igor throws a bomb on one side, then on the other one. Each explosion throws him up."""
+        takeoff = TAKEOFFS[int(self._now.picture["level"])]
+        self._now = self._game.call(self._now, f"{IGOR}::moveTo", *takeoff)
+        self._play([*STEPS_ON_THE_SPOT, *JUMP])
+        start, lives = self._now.picture["frame"], self._now.picture["lives"]
+        exploded, sides = 0, cycle("RL")
+        while exploded + len(_bombs_shown(self._now.picture)) < step["bombs"]:
+            before = self._now.picture
+            is_high = before["igor_y"] < HIGH
+            pictures = self._play([Hold("S", 1), Hold(next(sides), FRAMES_ASIDE if is_high else FRAMES_ASIDE_TO_CLIMB)])
+            exploded += _count_what_happens([before, *pictures])["bomb"]
+            if self._now.picture["lives"] != lives:
+                raise IgorFellFromTheSky
+        print(
+            f"  {exploded} bombs in {(self._now.picture['frame'] - start) / FRAMES_PER_SECOND:.0f} seconds in the air"
+        )
+        exploded += self._wait_for_the_fireball()
+        slip = round(step["bombs"] * SHARE_OF_BOMBS_MISCOUNTED_IN_THE_AIR)
+        told = exploded + self._chance.randint(-slip, slip)
+        print(f"  {exploded} bombs exploded, and the robot tells {told}")
+        self._adviser.tell({"type": "flight", "count": told}, {"type": "deathWithTheFireball"})
 
     def _take_the_lamp(self, _step: dict) -> None:
         while not (lamps := [seen for seen in objects_shown(self._now.picture, "special") if seen["id"] == BLACK_LAMP]):
             self._stay_in_a_safe_place()
             self._send_the_enemies_away()
             self._play(STEPS_ON_THE_SPOT)
+        bombs_at_once = self._now.picture["bombs_at_once"]
         self._now = self._game.call(self._now, f"{IGOR}::moveTo", lamps[0]["x"], lamps[0]["y"])
-        while any(seen["id"] == BLACK_LAMP for seen in objects_shown(self._now.picture, "special")):
-            self._play(STEPS_ON_THE_SPOT)
+        while self._now.picture["bombs_at_once"] == bombs_at_once:
+            self._play(WALK_OVER_AN_OBJECT)
         self._has_the_lamp = True
         self._adviser.tell({"type": "effectTaken", "object": BLACK_LAMP})
 
@@ -251,11 +287,10 @@ class Robot:
         if self._now.picture["level"] == FIRST_LEVEL:
             self._kill_with_bombs()
             return
-        deaths = int(self._now.picture["enemies"])
         while self._now.picture["enemies"]:
             self._now = self._game.call(self._now, f"{ENEMY}::moveTo", *OUT_OF_THE_LEVEL)
             self._play(STEPS_ON_THE_SPOT * FRAMES_TO_DIE)
-        self._adviser.tell(*[{"type": "death"}] * deaths)
+        self._adviser.tell(*[{"type": "death"}] * step["enemies"])
 
     def _kill_with_bombs(self) -> None:
         """Tries the keys of the other games, then random ones, and counts what a player would count."""
@@ -311,19 +346,25 @@ class Robot:
 
     def _die_with_the_fireball(self, step: dict) -> None:
         exploded = self._explode(min(step["bombs"], self._bombs_before_the_fireball()))
-        lives = self._now.picture["lives"]
-        while self._now.picture["lives"] == lives:
-            self._stay_in_a_safe_place()
-            self._send_the_enemies_away()
-            self._play(STEPS_ON_THE_SPOT)
-        self._last_death = self._now.picture["frame"]
-        self._has_the_lamp = False
-        print(f"  Igor died {(self._last_death - self._arrival) / FRAMES_PER_SECOND:.0f} seconds after his entry")
+        self._wait_for_the_fireball()
         told = max(0, exploded + self._chance.randint(-MOST_BOMBS_MISCOUNTED, MOST_BOMBS_MISCOUNTED))
         print(f"  {exploded} bombs exploded, and the robot tells {told}")
         self._adviser.tell({"type": "aboutBombs", "count": told}, {"type": "deathWithTheFireball"})
         if self._adviser.answer["step"]["kind"] == "letter":
             self._letters_told = self._adviser.answer["step"]["number"] - 1
+
+    def _wait_for_the_fireball(self) -> int:
+        """Counts the last bombs."""
+        lives, exploded = self._now.picture["lives"], 0
+        while self._now.picture["lives"] == lives:
+            self._stay_in_a_safe_place()
+            self._send_the_enemies_away()
+            before = self._now.picture
+            exploded += _count_what_happens([before, *self._play(STEPS_ON_THE_SPOT)])["bomb"]
+        self._last_death = self._now.picture["frame"]
+        self._has_the_lamp = False
+        print(f"  Igor died {(self._last_death - self._arrival) / FRAMES_PER_SECOND:.0f} seconds after his entry")
+        return exploded
 
     def _explode(self, count: int) -> int:
         if count > self._bombs_before_the_fireball():
@@ -404,6 +445,16 @@ def _sighting(clue: str, seen: list) -> dict:
     return {"type": "sighting", "sighting": {clue: seen[0] if seen else None}}
 
 
+def _is_lost(step: dict) -> bool:
+    return step["kind"] == "plan" and step["route"] is None
+
+
+def _stage_in_words(stage: dict) -> str:
+    flight = " above the screen" if stage.get("isAFlight") else ""
+    lamp = "take the lamp, then " if stage.get("takesTheLamp") else ""
+    return f"level {stage['level']}: {lamp}{stage.get('bombsInTheLevel', stage['bombs'])} bombs{flight}"
+
+
 def _in_words(step: dict) -> str:
     return " ".join(str(step[part]) for part in ("kind", "number", "bombs") if part in step)
 
@@ -422,6 +473,9 @@ def prove(number: int, options: list[str]) -> bool | None:
             return Robot(game, adviser, arrival, random.Random(SEED + number)).follow_the_advice()
         except TheFireballIsComing:
             print("  the robot cannot dodge the fireball")
+            return None
+        except IgorFellFromTheSky:
+            print("  the robot fell from the sky")
             return None
         except IgorHasNoLifeLeft:
             print("  the robot has no life left")

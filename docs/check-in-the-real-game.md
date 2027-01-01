@@ -18,11 +18,13 @@ Each number is one game: it chooses the dice. A game takes about a minute, somet
 the tool promised Livre des champignons: it is here
 ```
 
-To check the advanced mode, add `--choose`. The robot takes the black lamp when it can, then chooses an object:
+To check the advanced mode, add `--want` with the number of an object. The numbers are in `site/domain/catalogue.js`. The robot follows the whole plan, with the black lamp and the flight if it needs them:
 
 ```console
-mise run prove --choose 205
+mise run prove --want=1218 1
 ```
+
+When the game cannot give this object, the robot stops at the plan: try another number.
 
 The robot sometimes dies before the object. Such a game proves nothing: try another number.
 

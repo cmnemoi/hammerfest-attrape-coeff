@@ -19,8 +19,10 @@ const WANTED = { kinds: ["effects", "points"], rarities: [5, 6] };
 
 const levels = levelsOf(catalogue);
 const game = { levels, stock: Stock.ofEveryQuest(), findings: new Map(), livesToLose: livesAtTheStart([]) };
-/** node advise.js --choose: the robot picks its object, as in the advanced mode. */
-const rules = { ...game, wanted: WANTED, picksTheObject: process.argv.includes("--choose") };
+/** node advise.js --want=NUMBER: the robot only wants this object, as in the advanced mode. */
+const WISH = /^--want=(\d+)$/;
+const wish = process.argv.map((word) => WISH.exec(word)).find(Boolean);
+const rules = { ...game, wanted: WANTED, wantedObject: wish ? Number(wish[1]) : null, canFly: true };
 
 function startWorker() {
   const worker = new Worker(new URL(import.meta.url));
