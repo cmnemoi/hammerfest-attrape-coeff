@@ -1,36 +1,34 @@
 # Choose the precise object
 
-This guide shows how to play in the advanced mode: you choose the object in a list, then the tool leads you to it. It asks for more bombs and more lives than the simple mode. If that is too hard, [use the simple mode](choose-an-object.md).
+This guide shows how to play in the advanced mode: you choose one object before the game, then the tool gives you the whole plan to get it. It asks for more bombs and more lives than the simple mode. If that is too hard, [use the simple mode](choose-an-object.md).
 
-## Find the dice
+## Choose the object
 
-1. [Prepare the game](choose-an-object.md#prepare-the-game), and choose "Mode avancé : l'objet que je choisis".
-2. Set how many lives you accept to lose. With 0, the list is almost always empty.
-3. [Show what you see at levels 2 and 3](choose-an-object.md#show-what-you-see-at-levels-2-and-3). The list appears as soon as the tool knows the dice.
+1. [Prepare the game](choose-an-object.md#prepare-the-game), and choose "Mode avancé : un objet précis".
+2. Touch the object that you want. The list only has the objects that your quests allow.
+3. Untick "voler avec la lampe noire" if you do not want to fly.
+4. Set how many lives you accept to lose. With 0, most games cannot give your object.
 
-## Choose in the list
+The list says how many games can give an object of each group. We simulated them for a player who finished every quest, has 6 lives to lose and makes no mistake.
 
-The card "Quel objet veux-tu ?" has the objects of coefficient 6, then those of coefficient 5 with an effect, then those that give points. Each line tells what you must do:
+## Read the plan
 
-- the bombs to explode in all, with those of the next levels
-- the deaths: each one gives you a minute more in the same level
-- the level where the object appears, and about how long it takes
-- how many rolls of the dice away it is, if you want to compare
+1. [Show what you see at levels 2 and 3](choose-an-object.md#show-what-you-see-at-levels-2-and-3). Nobody can know the plan before: these levels tell where the dice are.
+2. Read the plan. It has a line for each level, with the bombs, the deaths, and where the object appears.
+3. Click "C'est parti", and follow the orders. The tool computes the numbers again in each level. "Tout le plan" shows what is left.
 
-The tool only offers what a person can do in time. Otherwise, it says how far the next object is.
+If the card says "Impossible dans cette partie", no plan leads to your object before level 7. Start a new game, or click "Voir les objets à portée" to take another one.
 
-1. Touch the object that you want.
-2. Follow the orders, as in the simple mode. A series can have a hundred bombs: after each group of ten, pause the game and tick it.
-3. To change your mind, click "Viser un autre objet".
+## Fly above the screen
 
-If a wrong count puts the object out of reach, the tool says so and shows the list again. To want none of them, click "Aucun, je passe au niveau suivant".
+For the objects that are far, the plan goes through the black lamp. With it, Igor throws 4 more bombs at once, which is enough to stay in the air.
 
-## Go through the black lamp
+1. When the card says "Prends la lampe noire", take it as soon as it appears. Then show the second and the third letters.
+2. Kill the enemies at once: the fireball comes about 20 seconds later.
+3. Climb on the highest platform, jump, and throw a bomb in the air.
+4. Go to one side for a third of a second, throw a bomb, go to the other side, and do it again. Each bomb lifts Igor.
+5. Once he is above the screen, keep this rhythm in the middle. You do not see him any more, but the fireball cannot touch him.
+6. After each series, pause the game and tick it. Some bombs more or less change nothing.
+7. At the end, stop: the fireball kills Igor, and the tool finds the dice again in the next level.
 
-With the black lamp, Igor throws 4 more bombs at once. Use it when you do not want to lose lives: you then have about twice as many objects to choose from. When you accept to die, it changes little, because a death rolls the dice more than a lamp does.
-
-1. Choose "Lampe Léveussonfé" in the list, and follow the orders.
-2. When the card says "Prends la lampe noire", take the object as soon as it appears.
-3. Kill the enemy and leave. The next level tells the tool where the dice are, then you choose again.
-
-Do not die after that: Igor would lose the lamp.
+If you leave without dying, click "C'est fait, et je suis au niveau …". Igor then keeps the lamp.

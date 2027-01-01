@@ -33,6 +33,19 @@ With two bombs at once, 30 of them explode in 25 seconds. The quest "Les constel
 
 With the black lamp, Igor throws 6 bombs at once, or 5 without this quest. A robot then exploded 27 of them in 10 seconds, and each one still rolled the dice once. The tool counts on 0.5 seconds. Igor keeps the lamp from a level to the next one, and loses it when he dies.
 
+## What a flight rolls
+
+With the lamp, Igor can stay in the air: each bomb that he throws there lifts him, and each explosion throws him up. A robot threw a bomb, went right for 12 frames, threw a bomb, went left for 12 frames, and so on.
+
+- From a high platform of levels 3 to 6, it was above the screen after 3 to 9 seconds.
+- It stayed there for 110 seconds in level 4, until we stopped it. The fireball never touched Igor: the game only looks for what touches him inside the level.
+- 340 bombs exploded in these 110 seconds, and each one rolled the dice once. Nothing else did.
+- In a whole game, it took off 33 seconds after it came in level 5, stayed above the screen for 371 seconds and exploded 1,145 bombs. It only died once it stopped.
+
+The tool counts on 0.35 seconds for each bomb. It expects about 1 mistake for 100 bombs, and it plans a level after the flight to find the dice again.
+
+Igor takes the lamp at any time among its stars, so nobody knows how many times they rolled the dice. After three letters, several states are still possible, less than 700 rolls apart. The tool does not wait for more: the fireball would come before the flight. It chooses the number of bombs that leads near the object from most of these states. In simulated games, 86 plans with a flight out of 100 then gave the object, and 85 when the player counted 3 % too many or too few bombs.
+
 ## What a frozen enemy rolls
 
 A bomb lifts the enemy that it freezes by 8 pixels, for 9 frames. What happens next makes the difference. We counted the rolls frame by frame in level 2:
