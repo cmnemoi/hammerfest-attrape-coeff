@@ -23,7 +23,7 @@ To answer, pause the game with the key P. The pause never rolls the dice.
 1. Keep moving, throw no bomb, and do not take the objects. In level 3, leave the place where Igor arrives: the second object appears there.
 2. Touch the picture of each object, the name of the letter, and the place where each letter lands, to the nearest tile. All the letters of a level have the same name, so one name is enough.
 3. Wait for the letter of 20 seconds, then kill the enemy. Count all your bombs since you entered the level, with those that hit the enemy.
-   If the card asks for it, count each time the frozen enemy rests on a platform, even for an instant before it slides. An enemy that flies straight into the void counts for 0.
+   If the card asks for it, count each time the frozen enemy rests on a platform, even for an instant before it slides. An enemy that flies straight into the void counts for 0, and so does one that hits a wall or the side of a platform.
 4. Go to level 3 and do the same. The tool then searches among the 2,147,483,647 states of the dice while you play.
 5. When the card asks where a letter lands, click near it. A few tiles away is good enough.
 

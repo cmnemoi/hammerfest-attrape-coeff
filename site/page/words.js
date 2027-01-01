@@ -12,6 +12,7 @@ export const CATALOGUE = [
   { what: "Une bombe explose", rolls: "1" },
   { what: "Un ennemi gelé est soulevé par la bombe", rolls: "0" },
   { what: "Un ennemi gelé se repose sur une plateforme, même un instant", rolls: "1" },
+  { what: "Un ennemi gelé cogne un mur ou le bord d'une plateforme", rolls: "0" },
   { what: "Un ennemi meurt en bas du niveau", rolls: "50" },
   { what: "Igor reste immobile 8 secondes", rolls: "1" },
   { what: "Igor tombe dans le vide", rolls: "1" },

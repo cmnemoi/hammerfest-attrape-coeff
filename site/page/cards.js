@@ -73,7 +73,7 @@ export const CARDS = {
       title(whenToKill({ isHurried, isAfterTheStars }, orderToKill(enemies))),
       hint(`${isHurried ? "Finis avant 8 secondes si tu peux, puis mets en pause." : "Quand c'est fini, mets en pause et reste dans le niveau."} Compte chaque bombe depuis ${isBackFromADeath ? "ta mort" : "ton entrée"}, celles qui touchent l'ennemi aussi.`),
       bombs.node,
-      ...(isExact ? [landings.node, hint("Parti droit dans le vide : 0. S'il se pose, même un instant avant de glisser, compte 1 à chaque fois.")] : []),
+      ...(isExact ? [landings.node, hint("Parti droit dans le vide : 0. S'il se pose dessus, même un instant avant de glisser, compte 1 à chaque fois. Un choc contre le bord ou un mur ne compte pas.")] : []),
       ...(isHurried ? [] : [letters.node]),
       done,
       ...(isAfterTheStars ? [quiet("Tout est mort avant la lettre de 20 secondes", () => guide.answer("mort avant la lettre de 20 s", { type: "clearedEarly" }))] : []),

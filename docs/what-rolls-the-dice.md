@@ -16,6 +16,7 @@ We checked levels 2 to 5 in Flash Player 32 too. It has the same dice. The entri
 | A blue bomb explodes, after the blue ray of level 6 | 0 |
 | A bomb lifts an enemy that it freezes | 0 |
 | A frozen enemy lands on a platform, even the one it stood on | 1 |
+| A frozen enemy hits a wall, or the side of a platform | 0 |
 | A frozen enemy kills another one | 1 |
 | An enemy dies at the bottom of the level | 50, even without shaking |
 | Igor stands still for 8 seconds | 1 |
