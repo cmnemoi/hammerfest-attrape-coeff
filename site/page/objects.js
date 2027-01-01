@@ -5,8 +5,6 @@ import { pictureOf } from "./pictures.js";
 import { drawingOf } from "./scenery.js";
 
 const SPARKLES = 5;
-const SECONDS_BEFORE_THE_EFFECT = 8;
-const SECONDS_BEFORE_THE_POINTS = 12;
 
 const everyObject = new Map([...catalogue.effects, ...catalogue.points].map((object) => [object.id, object]));
 
@@ -18,8 +16,8 @@ export function nameOf({ id }) {
   return objectNumbered(id).name.trim();
 }
 
-export function secondsBefore({ id }) {
-  return catalogue.effects.includes(objectNumbered(id)) ? SECONDS_BEFORE_THE_EFFECT : SECONDS_BEFORE_THE_POINTS;
+export function isFirstInItsLevel({ id }) {
+  return catalogue.effects.includes(objectNumbered(id));
 }
 
 export function objectPicker(kind, clue, guide) {

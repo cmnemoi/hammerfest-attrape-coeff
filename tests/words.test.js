@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { COSTS } from "../site/domain/costs.js";
 import catalogue from "../site/domain/catalogue.js";
-import { SURPRISES, fightInWords, letterOnTheBubble, orderToKill, orderToLeave, whenToKill } from "../site/page/words.js";
+import { SURPRISES, fightInWords, letterOnTheBubble, orderToKill, orderToLeave, whenToKill, whereALetterLands, whichLetter } from "../site/page/words.js";
 
 test("an order is short and says how many", () => {
   assert.equal(orderToKill(1), "Tue l'ennemi");
@@ -26,8 +26,22 @@ test("a letter has the name that the game shows, which is not English", () => {
   assert.equal(catalogue.letters.map(({ name }) => letterOnTheBubble(name)).join(""), "CRISTAL");
 });
 
+const NO_DEATH = { seconds: 0, falls: 0 };
+
+test("a letter is counted, because nobody has a stopwatch in their head", () => {
+  assert.equal(whereALetterLands(1, NO_DEATH), "Où se pose la première lettre ?");
+  assert.equal(whereALetterLands(2, NO_DEATH), "Où se pose la deuxième lettre ?");
+  assert.equal(whichLetter(2, NO_DEATH), "Laisse la première disparaître. Celle qui apparaît ensuite est la deuxième, même si c'est la même lettre.");
+});
+
+test("the count of the letters starts again after a death", () => {
+  const death = { seconds: 60, falls: 6 };
+  assert.equal(whereALetterLands(7, death), "Où se pose la première lettre après ton retour ?");
+  assert.equal(whereALetterLands(8, death), "Où se pose la deuxième lettre après ton retour ?");
+});
+
 test("the order to kill says when", () => {
   assert.equal(whenToKill({ isHurried: true }, "Tue l'ennemi"), "Vite : tue l'ennemi");
-  assert.equal(whenToKill({ isAfterTheStars: true }, "Tue l'ennemi"), "Attends la lettre de 20 secondes, puis tue l'ennemi");
+  assert.equal(whenToKill({ isAfterTheStars: true }, "Tue l'ennemi"), "Attends la deuxième lettre, puis tue l'ennemi");
   assert.equal(whenToKill({}, "Tue l'ennemi"), "Tue l'ennemi");
 });

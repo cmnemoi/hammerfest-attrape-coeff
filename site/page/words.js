@@ -30,6 +30,22 @@ export function letterOnTheBubble(name) {
   return name === "Y" ? "I" : name;
 }
 
+/** The player counts the letters: nobody has a stopwatch in their head. After a death, the count starts again. */
+const RANKS = ["première", "deuxième", "troisième"];
+
+function rankOf(number, lastDeath) {
+  return number - lastDeath.falls - 1;
+}
+
+export function whereALetterLands(number, lastDeath) {
+  return `Où se pose la ${RANKS[rankOf(number, lastDeath)]} lettre${lastDeath.seconds > 0 ? " après ton retour" : ""} ?`;
+}
+
+export function whichLetter(number, lastDeath) {
+  const rank = rankOf(number, lastDeath);
+  return rank === 0 ? "" : `Laisse la ${RANKS[rank - 1]} disparaître. Celle qui apparaît ensuite est la ${RANKS[rank]}, même si c'est la même lettre.`;
+}
+
 export function countOfBombs(count) {
   return `${count} ${count === 1 ? "bombe" : "bombes"}`;
 }
@@ -55,7 +71,7 @@ export function orderToKill(enemies) {
 export function whenToKill({ isHurried, isAfterTheStars }, order) {
   const lowered = order.charAt(0).toLowerCase() + order.slice(1);
   if (isHurried) return `Vite : ${lowered}`;
-  return isAfterTheStars ? `Attends la lettre de 20 secondes, puis ${lowered}` : order;
+  return isAfterTheStars ? `Attends la deuxième lettre, puis ${lowered}` : order;
 }
 
 export function orderToDie(bombs) {
