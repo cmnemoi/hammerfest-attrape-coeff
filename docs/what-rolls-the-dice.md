@@ -40,7 +40,7 @@ With the lamp, Igor can stay in the air: each bomb that he throws there lifts hi
 - From a high platform of levels 3 to 6, it was above the screen after 3 to 9 seconds.
 - It stayed there for 110 seconds in level 4, until we stopped it. The fireball never touched Igor: the game only looks for what touches him inside the level.
 - 340 bombs exploded in these 110 seconds, and each one rolled the dice once. Nothing else did.
-- In a whole game, it took off 33 seconds after it came in level 5, stayed above the screen for 371 seconds and exploded 1,145 bombs. It only died once it stopped.
+- In a whole game, it took off 33 seconds after it came in level 5, stayed above the screen for 371 seconds and exploded 1,145 bombs. It only died once it stopped. The object of its plan then appeared in level 7.
 
 The tool counts on 0.35 seconds for each bomb. It expects about 1 mistake for 100 bombs, and it plans a level after the flight to find the dice again.
 

@@ -74,7 +74,7 @@ FRAMES_PER_SECOND = 40
 FRAMES_BEFORE_THE_FIREBALL = 52 * FRAMES_PER_SECOND
 FRAMES_PER_BOMB = 34
 FRAMES_PER_BOMB_WITH_THE_LAMP = 20
-SAFE_PLACES = {3: (60, 175), 6: (330, 395)}
+SAFE_PLACES = {3: (60, 175), 6: (340, 155)}
 """In level 3, the points object appears where Igor arrives. In level 6, Igor throws blue bombs once he has gone through
 the ray, and a blue bomb never rolls the dice."""
 TAKEOFFS = {3: (140, 115), 4: (200, 210), 5: (320, 110), 6: (230, 115)}
