@@ -56,10 +56,67 @@ test("once the dice are found, the route tells how many bombs to explode", () =>
   assert.equal(player.step.bombs, player.step.route.stages[0].bombs);
 });
 
-test("the landings only matter when the tool knows the dice", () => {
+const fightsOf = (count, isInteresting) =>
+  Array.from({ length: count }, (_, index) => new Player((index + 1) * 1_234_567, BRAVE).obeysUntil((player) => (player.step.kind === "kill" && isInteresting(player)) || isOver(player))).filter((player) => player.step.kind === "kill");
+
+test("before the tool knows the dice, it only asks for the bombs and the letters of a fight", () => {
   const beforeTheSearch = new Player(start(), PRECISE).obeys().obeys().obeys().obeys().obeys();
-  assert.ok(!beforeTheSearch.step.isExact);
-  assert.ok(whoKnowsTheDice().step.isExact);
+  assert.equal(beforeTheSearch.step.counts, "bombs");
+});
+
+test("nobody counts anything in a fight when the object is farther than the next level", () => {
+  const players = Array.from({ length: 40 }, (_, index) => new Player((index + 1) * 1_234_567, PRECISE).obeysUntil((player) => (player.step.kind === "kill" && player.step.route?.stages.length > 1) || isOver(player))).filter(({ step }) => step.kind === "kill");
+  assert.ok(players.length > 0);
+  for (const { step } of players) assert.equal(step.counts, "nothing");
+});
+
+test("nobody counts anything either when the tool still hesitates: the next level will tell", () => {
+  const player = whoKnowsTheDice().obeysUntil(({ level, situation }) => level > 3 && situation.phase === "following");
+  player.tells({ type: "lostCount" }, ...Array(3).fill({ type: "fall", cell: null }));
+  assert.ok(!player.situation.isSure);
+  assert.equal(player.step.counts, "nothing");
+});
+
+test("with two enemies before the object, the first one dies without any count, then a letter corrects the tool", () => {
+  const players = fightsOf(20, ({ step, situation }) => situation.enemies === 2 && situation.isSure && step.route?.stages.length === 1);
+  assert.ok(players.length > 0);
+  for (const player of players) {
+    assert.deepEqual([player.step.enemies, player.step.isTheFirst, player.step.counts], [1, true, "nothing"]);
+    const mustDie = player.step.route.deaths > 0;
+    player.obeys();
+    assert.equal(player.situation.enemies, 1);
+    if (!mustDie) assert.deepEqual([player.step.kind, player.step.isAfterAFight], ["letter", true]);
+  }
+});
+
+test("no letter is needed between a fight without any count and a death", () => {
+  const players = fightsOf(20, ({ step }) => step.isTheFirst && step.route?.deaths > 0);
+  assert.ok(players.length > 0);
+  for (const player of players) assert.equal(player.obeys().step.kind, "die");
+});
+
+test("only the last enemy before the object needs an exact count", () => {
+  const players = fightsOf(20, ({ step }) => step.counts === "everything");
+  assert.ok(players.length > 0);
+  for (const { situation, step } of players) assert.deepEqual([situation.enemies, step.enemies], [1, 1]);
+});
+
+const isLeavingLevel6 = ({ level, step }) => level === 6 && step.kind === "leave" && step.bombs > 0;
+const whoLeavesLevel6 = () =>
+  Array.from({ length: 30 }, (_, index) => new Player((index + 1) * 1_234_567, PRECISE).obeysUntil((player) => isOver(player) || isLeavingLevel6(player))).find(isLeavingLevel6);
+
+test("blue bombs do not count: Igor only gets his white ones back when he dies", () => {
+  const player = whoLeavesLevel6();
+  player.game.livesToLose = 1;
+  player.tells({ type: "blueBombs" });
+  assert.equal(player.step.kind, "dieToLoseTheBlueBombs");
+  player.obeys();
+  assert.notEqual(player.step.kind, "dieToLoseTheBlueBombs");
+});
+
+test("with blue bombs and no life to lose, nothing can be done any more", () => {
+  const player = whoLeavesLevel6().tells({ type: "blueBombs" });
+  assert.equal(player.step.kind, "over");
 });
 
 test("when the tool knows the dice, it never asks for a letter before the second one", () => {
@@ -81,12 +138,13 @@ test("the last fight of level 6 can still bring an object within reach", () => {
   assert.ok(stuck.length > 0);
   for (const player of stuck) {
     assert.equal(player.step.kind, "kill");
-    assert.ok(player.fights(player.step).step.route || player.step.kind === "over");
   }
+  const ends = stuck.map((player) => player.obeysUntil((player) => player.step.route || isOver(player)).step);
+  for (const { kind, route } of ends) assert.ok(route || ["over", "promise"].includes(kind));
 });
 
 test("whoever loses the dice in level 6 has nothing left to do there", () => {
-  const isLeavingLevel6 = ({ level, step }) => level === 6 && step.kind === "leave";
+  const isLeaving = ({ level, step }) => level === 6 && step.kind === "leave";
   const players = Array.from({ length: 20 }, (_, index) =>
     new Player((index + 1) * 1_234_567, PRECISE).obeysUntil((player) => isLeavingLevel6(player) || isOver(player)),
   );
@@ -127,6 +185,7 @@ test("a fight rolls the dice for its bombs, its landings, its letters and its de
   const kinds = (fight) => afterAFight(fight).map(({ type }) => type);
   assert.deepEqual(kinds({ bombs: 2, landings: 1, letters: 1, deaths: 2 }), ["bomb", "bomb", "landing", "fall", "death", "death"]);
   assert.deepEqual(kinds({ bombs: 1, letters: 0, deaths: 1 }), ["bomb", "someLandings", "death"]);
+  assert.deepEqual(kinds({ deaths: 2 }), ["uncountedFight", "death", "uncountedFight", "death"]);
 });
 
 test("a frozen enemy is not expected to land on a platform", () => {

@@ -1,5 +1,10 @@
 import { Chances } from "./chances.js";
+import { ROLLS_OF_A_FALL } from "./level.js";
 import { hasASecondBomb } from "./quests.js";
+
+const BOMBS_OF_A_FIGHT = Chances.among([[1, 20], [2, 30], [3, 20], [4, 12], [5, 8], [6, 5], [7, 3], [8, 2]]);
+const LANDINGS_OF_A_FIGHT = Chances.among([[0, 20], [1, 28], [2, 22], [3, 13], [4, 8], [5, 4], [6, 3], [7, 1], [8, 1]]);
+const LETTERS_OF_A_FIGHT = Chances.among([[0, 50], [1, 42], [2, 8]].map(([letters, chance]) => [letters * ROLLS_OF_A_FALL, chance]));
 
 /**
  * What rolls the dice in low detail without shaking, and how many times. All of it was measured in the real game.
@@ -11,6 +16,8 @@ export const COSTS = {
   landing: always(1),
   /** Nobody asked how many times the frozen enemy landed. A good hit sends it straight into the void. */
   someLandings: { rolls: 0, chances: Chances.among([[0, 45], [1, 35], [2, 12], [3, 5], [4, 3]]) },
+  /** What nobody counted while an enemy died: the bombs that missed it too, its landings, and perhaps a letter. */
+  uncountedFight: { rolls: 6, chances: BOMBS_OF_A_FIGHT.plus(LANDINGS_OF_A_FIGHT).plus(LETTERS_OF_A_FIGHT) },
   /** The screen shakes for 13 frames. When the computer is slow, it can be one frame less or more. */
   death: { rolls: 50, chances: Chances.among([[46, 4], [50, 92], [54, 4]]) },
   boredom: always(1),

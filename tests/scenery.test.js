@@ -9,7 +9,7 @@ const LAST_LEVEL_WITH_A_QUESTION = 6;
 const isThere = (address) => existsSync(new URL(`../site/${address}`, import.meta.url));
 
 test("Igor has a pose for each step", () => {
-  const steps = ["start", "effect", "letter", "letterName", "points", "kill", "leave", "plan", "choose", "take", "fly", "die", "promise", "won", "wait", "over"];
+  const steps = ["start", "effect", "letter", "letterName", "points", "kill", "dieToLoseTheBlueBombs", "leave", "plan", "choose", "take", "fly", "die", "promise", "won", "wait", "over"];
   for (const step of steps) assert.ok(isThere(drawingAt(POSES[step])), step);
 });
 

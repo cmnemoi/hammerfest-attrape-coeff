@@ -1,13 +1,14 @@
 import { BLACK_LAMP } from "./costs.js";
 import { flightTo, groupsOfOffers, rollsUntil, routeTo } from "./hunt.js";
-import { isBlind } from "./journey.js";
+import { SURE, isBlind } from "./journey.js";
 import { planRoutes } from "./routes.js";
 
 const LAST_LEVEL = 6;
 /** The first letter falls among the stars, and the second one tells where they led. */
 const LETTERS_OF_A_LEVEL = 2;
-/** Nobody likes to wait for more. */
+/** Nobody likes to wait for more. In the last level, it is better than to give up. */
 const MOST_LETTERS = 3;
+const MOST_LETTERS_OF_THE_LAST_LEVEL = 5;
 /** Then the enemies still have to die, and Igor to climb, before the fireball. */
 const LETTERS_BEFORE_A_TAKEOFF = 3;
 /** One more letter makes the right state about 20 times more likely than the others. */
@@ -17,8 +18,10 @@ const LEAST_CERTAINTY_FOR_A_LETTER = 0.05;
  * The only thing that the player has to do or to tell now. Its `kind` is one of:
  *
  * - `effect`, `letter` with its number, `letterName`, `points`: tell what appears, in the order of the game
- * - `kill` the `enemies`. `isHurried` when it must be before the stars, `isAfterTheStars` when
- *   the second letter must fall first, `isExact` when each roll of the fight matters
+ * - `kill` the `enemies`. `isHurried` when it must be before the stars, `isAfterTheStars` when the second letter must
+ *   fall first, `isTheFirst` when another enemy must stay alive. `counts` what the player has to count: "everything" when
+ *   the object or the lamp is in the next level, "nothing" when something else will tell where the dice are, or else the "bombs"
+ * - `dieToLoseTheBlueBombs`: the blue bombs of level 6 do not roll the dice, and a death gives the white ones back
  * - `die`: explode about some `bombs` far from the enemies, then let the fireball kill Igor, who gets one more minute here
  * - `leave` after some `bombs`, to follow the `route`, if there is one
  * - `promise`: the `object` must appear now. Then `won`
@@ -36,9 +39,9 @@ export function nextStep(situation, game) {
   if (level > LAST_LEVEL) return { kind: "over" };
   if (game.wantedObject && mustTakeTheLamp(situation)) return { kind: "take", object: stock.effects.candidates.find(({ id }) => id === BLACK_LAMP) };
 
-  const route = situation.isSure ? routeToFollow(situation, game) : flightDespiteTheDoubt(situation, game);
+  const route = situation.isSure || isOnlyUncounted(situation) ? routeToFollow(situation, game) : flightDespiteTheDoubt(situation, game);
   const isHurried = enemies > 0 && canHurry(situation) && route?.stages[0].pace === "fast";
-  const question = enemies === 0 || isHurried ? null : nextQuestion(situation, asksForPlaces, route);
+  const question = enemies === 0 || isHurried || willDieAfterTheFirstFight(situation, route) ? null : nextQuestion(situation, asksForPlaces, route);
   if (question) return { ...question, route };
   if (mustWaitForTheSearch(situation)) return { kind: "wait" };
   if (game.wantedObject && canPlan(situation)) {
@@ -46,16 +49,56 @@ export function nextStep(situation, game) {
     if (!route || !situation.hasAgreed) return planToShow(route, situation, game);
   }
   if (isHopeless(situation, route)) return { kind: "over" };
+  if (situation.hasBlueBombs && !isReadyToLeave(situation, route)) return livesLeft(situation, game) > 0 ? { kind: "dieToLoseTheBlueBombs" } : { kind: "over" };
   if (enemies === 0 && route?.stages[0].isAFlight) return { kind: "fly", bombs: route.stages[0].bombs, route };
+  if (mustSpareAnEnemy(situation, route)) return { kind: "kill", enemies: 1, isHurried: false, isAfterTheStars: false, isTheFirst: true, counts: "nothing", route };
   if (route?.deaths > 0) return { kind: "die", bombs: route.stages[0].bombs, enemies, route };
   if (enemies === 0) return { kind: "leave", bombs: route?.stages[0].bombs ?? 0, route };
   const isAfterTheStars = !isHurried && situation.falls.length < LETTERS_OF_A_LEVEL;
-  return { kind: "kill", enemies, isHurried, isAfterTheStars, isExact: situation.isSure, route };
+  return { kind: "kill", enemies, isHurried, isAfterTheStars, counts: whatToCount(situation, route), route };
 }
 
-/** What the player tells after a fight, all at once. The letters that fell meanwhile rolled the dice too. */
-export function afterAFight({ bombs, landings = null, letters, deaths }) {
+function whatToCount(situation, route) {
+  if (isBlind(situation)) return "bombs";
+  return situation.isSure && needsAnExactCount(situation, route) ? "everything" : "nothing";
+}
+
+/** The next level tells where the dice are, unless the object or the black lamp must already be there. */
+function needsAnExactCount({ level }, route) {
+  if (level === LAST_LEVEL) return true;
+  if (!route || route.stages[0].isAFlight) return false;
+  const [, next] = route.stages;
+  return !next || Boolean(next.takesTheLamp);
+}
+
+/** Nobody can count what happens to the highest enemy. The letters only fall with one alive, and the next one corrects us. */
+function mustSpareAnEnemy(situation, route) {
+  return situation.isSure && situation.enemies > 1 && needsAnExactCount(situation, route);
+}
+
+/** We knew the dice before the last fight, and about how many times it rolled them. */
+function isOnlyUncounted({ enemies, isCounted, phase, dice, falls, lastDeath, lettersUntilTheUncountedFight }) {
+  const isJustAfterTheFight = falls.length === lettersUntilTheUncountedFight && falls.length > lastDeath.falls;
+  return !isCounted && phase === "following" && dice.certainty >= SURE && (enemies === 0 || isJustAfterTheFight);
+}
+
+/** No letter is needed before the death: the ones after it correct the count of the fight too. */
+function willDieAfterTheFirstFight(situation, route) {
+  return isOnlyUncounted(situation) && route?.deaths > 0;
+}
+
+function isReadyToLeave({ enemies }, route) {
+  return enemies === 0 && route?.stages[0].bombs === 0;
+}
+
+function livesLeft({ livesLost }, { livesToLose }) {
+  return (livesToLose ?? 0) - livesLost;
+}
+
+/** What the player tells after a fight, all at once: without `bombs`, they counted nothing. The letters roll the dice too. */
+export function afterAFight({ bombs = null, landings = null, letters = 0, deaths }) {
   const times = (count, event) => Array(count).fill(event);
+  if (bombs === null) return times(deaths, [{ type: "uncountedFight" }, { type: "death" }]).flat();
   return [
     ...times(bombs, { type: "bomb" }),
     ...(landings === null ? times(deaths, { type: "someLandings" }) : times(landings, { type: "landing" })),
@@ -67,6 +110,11 @@ export function afterAFight({ bombs, landings = null, letters, deaths }) {
 /** What the player tells when the fireball killed Igor, and the enemies are still alive. The next letter corrects the count. */
 export function afterADeath({ bombs }) {
   return [{ type: "aboutBombs", count: bombs }, { type: "deathWithTheFireball" }];
+}
+
+/** What the player tells when the fireball killed Igor because of his blue bombs, after some white ones. */
+export function afterTheBlueBombs({ bombs }) {
+  return [...Array(bombs).fill({ type: "bomb" }), { type: "deathWithTheFireball" }];
 }
 
 /** What the player tells when they flew above the screen in a level that is clear, until the fireball killed Igor. */
@@ -132,13 +180,13 @@ function wantedNow({ target }, { wantedObject }) {
 }
 
 /** Before the stars are over, nobody knows how far the objects are. */
-function canPlan({ isSure, phase, enemies }) {
-  return isSure && (phase === "following" || enemies === 0);
+function canPlan({ isSure, isCounted, phase, enemies }) {
+  return isSure && isCounted && (phase === "following" || enemies === 0);
 }
 
 function routeToFollow(situation, game) {
-  if (game.wantedObject) return canPlan(situation) ? routeTo(wantedNow(situation, game), situation, game) : null;
-  const [best] = planRoutes({ ...situation, hasJustArrived: situation.phase === "arrived" && situation.enemies > 0, canHurry: canHurry(situation), livesToLose: (game.livesToLose ?? 0) - (situation.livesLost ?? 0) }, game);
+  if (game.wantedObject) return canPlan(situation) || isOnlyUncounted(situation) ? routeTo(wantedNow(situation, game), situation, game) : null;
+  const [best] = planRoutes({ ...situation, hasJustArrived: situation.phase === "arrived" && situation.enemies > 0, canHurry: canHurry(situation), livesToLose: livesLeft(situation, game) }, game);
   return best ?? null;
 }
 
@@ -189,13 +237,14 @@ function questionOfASearch({ falls, asked, sighting, request }) {
 }
 
 /** An object is easier to tell than a place: we ask for the places last. */
-function questionToConfirm({ falls, lastDeath, asked, isSure, isUnverified, certainty }) {
+function questionToConfirm({ level, falls, lastDeath, lettersUntilTheUncountedFight, asked, isSure, isUnverified, certainty }) {
   if ((!isSure || isUnverified) && falls.length === 0) {
     const question = questionAboutTheEntry(asked);
     if (question) return question;
   }
   const question = questionAboutTheLettersUntil(LETTERS_OF_A_LEVEL, falls);
   if (question) return question;
-  const isWorthALetter = !isSure && certainty >= LEAST_CERTAINTY_FOR_A_LETTER && falls.length - lastDeath.falls < MOST_LETTERS;
-  return isWorthALetter ? { kind: "letter", number: falls.length + 1 } : null;
+  const isWorthALetter = !isSure && certainty >= LEAST_CERTAINTY_FOR_A_LETTER && falls.length - Math.max(lastDeath.falls, lettersUntilTheUncountedFight) < (level === LAST_LEVEL ? MOST_LETTERS_OF_THE_LAST_LEVEL : MOST_LETTERS);
+  const isAfterAFight = falls.length === lettersUntilTheUncountedFight;
+  return isWorthALetter ? { kind: "letter", number: falls.length + 1, isAfterAFight } : null;
 }

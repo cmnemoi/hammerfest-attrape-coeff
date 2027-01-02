@@ -189,7 +189,7 @@ test("Igor takes off long before the fireball: the letters after the lamp are on
   const letters = [];
   for (const flyer of games.map(({ object, index }) => hunterOf(object, index)).filter(goesThroughTheAir)) {
     flyer.obeys().obeysUntil((player) => player.step.kind === "fly" || isAStop(player));
-    if (flyer.step.kind === "fly") letters.push(flyer.situation.falls.length);
+    if (flyer.step.kind === "fly") letters.push(flyer.situation.falls.slice(1).filter((cell) => cell !== null).length + 1);
   }
   assert.ok(letters.length > 0);
   assert.ok(Math.max(...letters) <= LETTERS_BEFORE_A_TAKEOFF, `${letters}`);

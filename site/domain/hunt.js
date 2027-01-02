@@ -1,8 +1,9 @@
 /** The way to one object that the player chose, whatever the number of bombs. */
 import { BLACK_LAMP, secondsPerBomb } from "./costs.js";
 import { CERTAINTY, doubtAbout, flightAfterTheLamp, flightFrom } from "./flight.js";
+import { livesAtTheStart } from "./quests.js";
 import { findRareEntries } from "./routes.js";
-import { LAST_LEVEL, SECONDS_OF_A_LIFE, SPARE_AFTER_A_DEATH, clearingNow, clearingsAfter, livesSpentIn } from "./stages.js";
+import { LAST_LEVEL, SECONDS_OF_A_LIFE, bombsBeforeTheFirstDeath, clearingNow, clearingsAfter, livesSpentIn, spareOfTheDeaths } from "./stages.js";
 
 /** Farther, even a flight of half an hour is not enough. */
 const FARTHEST_TARGET = 10_000;
@@ -24,6 +25,8 @@ const DEPARTURES_OF_THE_NEXT_LEVELS = 3;
 const SPARE_PER_LEVEL_TO_CROSS = 40;
 /** Each level to cross can go wrong: a longer wait in this one is better. */
 const SECONDS_WORTH_A_LEVEL = 60;
+/** One ends the flight. The next level has two enemies, and another minute there makes up for a count that went wrong. */
+const LIVES_FOR_A_FLIGHT = 2;
 const LETTERS_BEFORE_A_FIGHT = 2;
 const SECONDS_BEFORE_A_FIGHT = 20;
 
@@ -96,7 +99,7 @@ class Hunt {
   }
 
   #flightFromHere(entry) {
-    const onTheGround = paceOfThePlayer({ hasTheLamp: false }, this.#rules);
+    const onTheGround = paceOfThePlayer({ hasTheLamp: false, livesLost: this.#situation.livesLost + 1 }, this.#rules);
     const lives = livesLeft(this.#situation, this.#rules) - 1;
     const finish = (visit) => easiestOf(routesEndingIn(visit, entry, { situation: this.#situation, lives, game: onTheGround }));
     return flightFrom(this.#visits[0], entry, { game: onTheGround, finish, doubt: this.#situation.isSure === false ? doubtAbout(this.#situation.dice) : CERTAINTY });
@@ -109,7 +112,7 @@ class Hunt {
     });
     const lives = livesLeft(this.#situation, this.#rules);
     return this.#waysToTheLamp.flatMap((way) => {
-      const flight = way.deathsInAll < lives ? flightAfterTheLamp(way, entry, this.#rules) : null;
+      const flight = way.deathsInAll + LIVES_FOR_A_FLIGHT <= lives ? flightAfterTheLamp(way, entry, this.#rules) : null;
       if (flight === null) return [];
       return [
         {
@@ -158,11 +161,12 @@ function visitsAfter(clearing, departures, game) {
     .flatMap((next) => [next, ...visitsAfter(next, DEPARTURES_OF_THE_NEXT_LEVELS, game)]);
 }
 
-function paceOfThePlayer({ hasTheLamp }, { levels, stock, missingQuests = [] }) {
+function paceOfThePlayer({ hasTheLamp, livesLost = 0 }, { levels, stock, missingQuests = [] }) {
   return {
     levels,
     stock,
     mostBombsToCount: Infinity,
+    lives: livesAtTheStart(missingQuests) - livesLost,
     secondsPerBomb: secondsPerBomb(missingQuests, hasTheLamp),
     secondsPerBombAfterADeath: secondsPerBomb(missingQuests),
   };
@@ -186,7 +190,8 @@ function routesEndingIn(visit, entry, { situation, lives, game }) {
   const rollsLeft = entry.rolls - visit.rolls;
   const isHere = visit.stages.length === 0;
   /** The stars of a level can roll the dice less than we think: some time must be left for more bombs. */
-  const calmBombs = Math.max(0, visit.calmBombs - (isHere ? 0 : visit.spare));
+  const bombsToAdd = isHere ? 0 : visit.spare - visit.rollsNotCounted;
+  const calmBombs = Math.max(0, visit.calmBombs - bombsToAdd);
   if (rollsLeft < visit.spare) return [];
   const bombsBefore = visit.stages.reduce((sum, { bombs }) => sum + bombs, 0);
   const routeWith = ({ bombs, bombsInTheLevel = bombs, deaths, seconds, isCalm }) => ({
@@ -198,16 +203,17 @@ function routesEndingIn(visit, entry, { situation, lives, game }) {
     isCalm,
     seconds: visit.seconds + seconds,
   });
-  if (rollsLeft <= calmBombs + SECONDS_TO_DODGE / game.secondsPerBomb) {
+  if (visit.isCounted && rollsLeft <= calmBombs + SECONDS_TO_DODGE / game.secondsPerBomb) {
     const secondsWithTheFireball = Math.max(0, rollsLeft - calmBombs) * game.secondsPerBomb;
     const route = routeWith({ bombs: rollsLeft, deaths: 0, seconds: rollsLeft * game.secondsPerBomb, isCalm: rollsLeft <= calmBombs });
     return [{ ...route, bombsInAll: bombsBefore + rollsLeft, secondsWithTheFireball }];
   }
+  const enemies = enemiesIn(visit, situation, game);
   return deathsIn(visit, situation, lives, game).flatMap(({ deaths, rolls, bombsNow, mostBombs }) => {
     const bombs = rollsLeft - rolls;
-    if (bombs < SPARE_AFTER_A_DEATH || bombs > mostBombs - (isHere ? 0 : visit.spare)) return [];
+    if (bombs < spareOfTheDeaths(enemies) || bombs > mostBombs - bombsToAdd) return [];
     const route = routeWith({
-      bombs: Math.min(bombsNow, bombs - SPARE_AFTER_A_DEATH),
+      bombs: bombsBeforeTheFirstDeath({ bombs, deaths, enemies }, { bombsNow }),
       bombsInTheLevel: bombs,
       deaths,
       seconds: deaths * SECONDS_OF_A_LIFE + bombs * game.secondsPerBombAfterADeath,
@@ -218,9 +224,9 @@ function routesEndingIn(visit, entry, { situation, lives, game }) {
 }
 
 /** What each number of deaths gives in the level of this visit. Without an enemy no letter falls, so nobody would know the dice again. */
-function deathsIn({ stage, stages }, situation, lives, game) {
-  const isHere = stages.length === 0;
-  const enemies = isHere ? situation.enemies : game.levels[stage.level].enemies;
+function deathsIn(visit, situation, lives, game) {
+  const isHere = visit.stages.length === 0;
+  const enemies = enemiesIn(visit, situation, game);
   if (enemies === 0) return [];
   const fallen = isHere ? situation.falls.length : LETTERS_BEFORE_A_FIGHT;
   const seconds = isHere ? secondsOfThisLife(situation) : SECONDS_BEFORE_A_FIGHT;
@@ -228,4 +234,8 @@ function deathsIn({ stage, stages }, situation, lives, game) {
     deaths: index + 1,
     ...livesSpentIn({ deaths: index + 1, fallen, enemies, secondsOfThisLife: seconds }, game),
   }));
+}
+
+function enemiesIn({ stage, stages }, situation, { levels }) {
+  return stages.length === 0 ? situation.enemies : levels[stage.level].enemies;
 }

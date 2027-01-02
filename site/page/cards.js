@@ -1,6 +1,6 @@
 /** What the player reads and answers at each step of the game. A new step only needs a new card here. */
 import catalogue from "../domain/catalogue.js";
-import { afterADeath, afterAFight, afterAFlight, afterALetter } from "../domain/coach.js";
+import { afterADeath, afterAFight, afterAFlight, afterALetter, afterTheBlueBombs } from "../domain/coach.js";
 import { isBlind } from "../domain/journey.js";
 import { boardOf } from "./board.js";
 import { seriesInTheAir, seriesOf, waysToTellTheBombs } from "./bombs.js";
@@ -17,6 +17,8 @@ const TRAP = "Ne reste pas là où tu arrives, en haut au milieu : le deuxième 
 /** The stars of the effect object are over when it falls. */
 const LETTER_TO_WAIT_FOR = 2;
 
+const RAY = "Ne traverse pas le rayon bleu, en bas à gauche : après lui, tes bombes sont bleues et ne comptent plus.";
+
 /** Each card receives the step, the situation and the guide that the answers go to. */
 export const CARDS = {
   effect: (_, { level }, guide) => [
@@ -26,18 +28,18 @@ export const CARDS = {
     ...objectPicker("effects", "effect", guide),
   ],
 
-  letter: ({ number }, situation, guide) => {
-    const { level, expected, isSure, phase, lastDeath } = situation;
+  letter: ({ number, isAfterAFight }, situation, guide) => {
+    const { level, enemies, expected, isSure, phase, lastDeath } = situation;
     const isTheFirstSinceADeath = lastDeath.seconds > 0 && number === lastDeath.falls + 1;
     const tell = (noted, cell) => guide.answer(noted, ...afterALetter(number, cell, situation));
     return [
-      title(whereALetterLands(number, lastDeath)),
-      hint(`${whichLetter(number, lastDeath)} ${isBlind(situation) && guide.asksForPlaces ? "Clique sur la bonne case, ou juste à côté." : "Clique à peu près au bon endroit, ça suffit."} Bouge en attendant, sans poser de bombe ni prendre d'objet.`),
+      title(isAfterAFight ? "Où se pose la prochaine lettre ?" : whereALetterLands(number, lastDeath)),
+      hint(`${isAfterAFight ? "Une lettre est déjà là ? Attends qu'elle disparaisse : je veux la suivante." : whichLetter(number, lastDeath)} ${isBlind(situation) && guide.asksForPlaces ? "Clique sur la bonne case, ou juste à côté." : "Clique à peu près au bon endroit, ça suffit."} Bouge en attendant, sans poser de bombe ni prendre d'objet.`),
       ...(isTheFirstSinceADeath ? [warning("Une lettre est déjà là quand Igor revient ? Elle ne compte pas. La première apparaît juste après qu'elle a disparu.")] : []),
       ...(phase === "arrived" && isSure && expected && situation.promise === "open" ? [whatMustAppear(expected, guide)] : []),
       boardOf(level, guide.levels[level], (cell) => tell("lettre placée", cell)),
       quiet("Je ne l'ai pas vue", () => tell("lettre pas vue", null)),
-      quiet("L'ennemi est déjà mort", () => guide.answer("ennemi mort avant la lettre", { type: "clearedEarly" })),
+      quiet("L'ennemi est déjà mort", () => guide.answer("ennemi mort avant la lettre", ...(phase === "following" ? afterAFight({ deaths: enemies }) : [{ type: "clearedEarly" }]))),
     ];
   },
 
@@ -58,27 +60,15 @@ export const CARDS = {
     ...objectPicker("points", "points", guide),
   ],
 
-  kill: ({ enemies, isHurried, isAfterTheStars, isExact, route }, situation, guide) => {
-    const isBackFromADeath = situation.lastDeath.seconds > 0;
-    const bombs = stepper(isBackFromADeath ? "Toutes tes bombes depuis ta mort" : "Toutes tes bombes dans ce niveau", "bomb");
-    const landings = stepper("Fois où l'ennemi gelé s'est reposé sur une plateforme", "frozen-cherry");
-    const letters = stepper(isAfterTheStars ? "Autres lettres, après la deuxième" : "Lettres tombées pendant le combat", bubbleOf("C", SMALL));
-    const fight = (deaths) => ({ bombs: bombs.count, landings: isExact ? landings.count : null, letters: letters.count, deaths });
-    const secondLetter = isAfterTheStars ? afterALetter(LETTER_TO_WAIT_FOR, null, situation) : [];
-    const done = main("C'est fait", () => guide.answer(fightInWords(fight(enemies)), ...secondLetter, ...afterAFight(fight(enemies))));
-    bombs.whenChanged = () => { done.disabled = bombs.count === 0; };
-    bombs.whenChanged();
-    const tooLate = () => guide.answer("trop tard pour finir avant le premier objet", ...afterAFight({ ...fight(0), landings: 0 }), { type: "late" });
+  kill: (step, situation, guide) => (step.counts === "nothing" ? fightWithoutCounting(step, situation, guide) : countedFight(step, situation, guide)),
+
+  dieToLoseTheBlueBombs: (_step, _situation, guide) => {
+    const bombs = stepper("Bombes blanches explosées depuis ta dernière réponse", "bomb");
     return [
-      title(whenToKill({ isHurried, isAfterTheStars }, orderToKill(enemies))),
-      hint(`${isAfterTheStars ? `${whichLetter(LETTER_TO_WAIT_FOR, situation.lastDeath)} ` : ""}${isHurried ? "Finis avant le premier objet si tu peux, puis mets en pause." : "Quand c'est fini, mets en pause et reste dans le niveau."} Compte chaque bombe depuis ${isBackFromADeath ? "ta mort" : "ton entrée"}, celles qui touchent l'ennemi aussi.`),
+      title("Laisse la boule de feu te tuer"),
+      hint("Tes bombes bleues ne font pas avancer le hasard. En revenant, Igor retrouve ses bombes blanches et tu as une minute de plus."),
       bombs.node,
-      ...(isExact ? [landings.node, hint("Parti droit dans le vide : 0. S'il se pose dessus, même un instant avant de glisser, compte 1 à chaque fois. Un choc contre le bord ou un mur ne compte pas.")] : []),
-      ...(isHurried ? [] : [letters.node]),
-      done,
-      ...(isAfterTheStars ? [quiet("Tout est mort avant la deuxième lettre", () => guide.answer("mort avant la deuxième lettre", { type: "clearedEarly" }))] : []),
-      ...(isHurried ? [quiet("Le premier objet est là et je n'ai pas fini", tooLate)] : []),
-      ...restOfThePlan(route, guide),
+      main("C'est fait, la boule de feu m'a tué", () => guide.answer("bombes blanches retrouvées, une vie en moins", ...afterTheBlueBombs({ bombs: bombs.count }))),
     ];
   },
 
@@ -125,9 +115,10 @@ export const CARDS = {
     ];
   },
 
-  die: ({ bombs, enemies, route }, _situation, guide) => [
+  die: ({ bombs, enemies, route }, { level }, guide) => [
     bombs > 0 ? titleWithANumber(orderToDie(bombs), bombs) : title(orderToDie(bombs)),
     hint(`${bombs > 0 ? "À quelques bombes près, ça va : la lettre d'après me recale. " : ""}Quand Igor meurt, la boule de feu te laisse une minute de plus dans le niveau. ${enemies === 1 ? "Garde l'ennemi en vie, et pose tes bombes loin de lui." : "Garde les ennemis en vie, et pose tes bombes loin d'eux."}`),
+    ...(bombs > 0 ? warningOfTheRay(level) : []),
     ...seriesOf(bombs, "attends la boule de feu"),
     ...waysToTellTheBombs(bombs, "C'est fait, la boule de feu m'a tué", (count) => guide.answer(`${countOfBombs(count)} à peu près, une vie en moins`, ...afterADeath({ bombs: count })), "J'en ai fait exploser bien plus ou bien moins"),
     quiet(enemies === 1 ? "J'ai tué l'ennemi" : "J'ai tué les ennemis", () => guide.answer("ennemis morts trop tôt", { type: "aboutBombs", count: bombs }, ...afterAFight({ bombs: 0, letters: 0, deaths: enemies }))),
@@ -141,9 +132,10 @@ export const CARDS = {
       bombs > 0 ? titleWithANumber(orderToLeave(bombs), bombs) : title(orderToLeave(bombs)),
       hint(bombs > 0 ? "Pas une de plus, pas une de moins. Bouge entre les bombes." : "Sans poser de bombe."),
       ...seriesOf(bombs, "sors du niveau"),
-      ...(bombs > 0 && level === LEVEL_OF_THE_RAY ? [warning("Ne traverse pas le rayon bleu, en bas à gauche : les bombes bleues ne comptent pas.")] : []),
+      ...(bombs > 0 ? warningOfTheRay(level) : []),
       ...(route && !route.isCalm ? [warning("La boule de feu arrivera avant la fin. Esquive-la : si Igor meurt, le compte est faux.")] : []),
       ...waysToTellTheBombs(bombs, `C'est fait, je suis au niveau ${level + 1}`, leave),
+      ...(bombs > 0 ? throughTheRay(level, guide) : []),
       ...restOfThePlan(route, guide),
     ];
   },
@@ -172,6 +164,63 @@ export const CARDS = {
     main("Nouvelle partie", () => guide.startAgain()),
   ],
 };
+
+function countedFight({ enemies, isHurried, isAfterTheStars, counts, route }, situation, guide) {
+  const isBackFromADeath = situation.lastDeath.seconds > 0;
+  const isTheLastOne = counts === "everything";
+  const hasFoughtHere = situation.lettersUntilTheUncountedFight > 0;
+  const since = isTheLastOne && situation.phase === "following" ? "depuis ta dernière réponse" : isBackFromADeath ? "depuis ta mort" : "dans ce niveau";
+  const bombs = stepper(situation.level === LEVEL_OF_THE_RAY ? `Tes bombes blanches ${since}` : `Tes bombes ${since}`, "bomb");
+  const landings = stepper("Fois où l'ennemi gelé s'est reposé sur une plateforme", "frozen-cherry");
+  const letters = stepper(isAfterTheStars ? "Autres lettres, après la deuxième" : `Lettres apparues ${since}`, bubbleOf("C", SMALL));
+  const fight = (deaths) => ({ bombs: bombs.count, landings: isTheLastOne ? landings.count : null, letters: letters.count, deaths });
+  const secondLetter = isAfterTheStars ? afterALetter(LETTER_TO_WAIT_FOR, null, situation) : [];
+  const isDone = () => [...secondLetter, ...afterAFight(fight(enemies))];
+  const done = main("C'est fait", () => guide.answer(fightInWords(fight(enemies)), ...isDone()));
+  bombs.whenChanged = () => { done.disabled = bombs.count === 0 && situation.level !== LEVEL_OF_THE_RAY; };
+  bombs.whenChanged();
+  const tooLate = () => guide.answer("trop tard pour finir avant le premier objet", ...afterAFight({ ...fight(0), landings: 0 }), { type: "late" });
+  return [
+    title(whenToKill({ isHurried, isAfterTheStars }, hasFoughtHere ? "Tue le dernier ennemi" : orderToKill(enemies))),
+    hint(`${isAfterTheStars ? `${whichLetter(LETTER_TO_WAIT_FOR, situation.lastDeath)} ` : ""}${isHurried ? "Finis avant le premier objet si tu peux, puis mets en pause." : "Quand c'est fini, mets en pause et reste dans le niveau."} Compte chaque bombe, celles qui ratent et celles qui touchent.`),
+    ...warningOfTheRay(situation.level),
+    bombs.node,
+    ...(isTheLastOne ? [landings.node, hint("Parti droit dans le vide : 0. S'il se pose dessus, même un instant avant de glisser, compte 1 à chaque fois. Un choc contre le bord ou un mur ne compte pas.")] : []),
+    ...(isHurried ? [] : [letters.node]),
+    done,
+    ...throughTheRay(situation.level, guide, isDone),
+    ...(isAfterTheStars ? [quiet("Tout est mort avant la deuxième lettre", () => guide.answer("mort avant la deuxième lettre", { type: "clearedEarly" }))] : []),
+    ...(isHurried ? [quiet("Le premier objet est là et je n'ai pas fini", tooLate)] : []),
+    ...restOfThePlan(route, guide),
+  ];
+}
+
+/** Something else tells where the dice are after this fight: the next letter, or the next level. */
+function fightWithoutCounting({ enemies, isHurried, isTheFirst, route }, situation, guide) {
+  const isDone = () => afterAFight({ deaths: enemies });
+  const tooLate = () => guide.answer("trop tard pour finir avant le premier objet", { type: "aboutBombs", count: 1 }, { type: "late" });
+  return [
+    title(isTheFirst ? "Tue un seul ennemi, celui du haut" : whenToKill({ isHurried, isAfterTheStars: false }, orderToKill(enemies))),
+    hint(isTheFirst ? "Ne compte rien. Garde celui du bas en vie : tant qu'il est là, des lettres apparaissent et me recalent." : "Ne compte rien : je me recale tout seul après."),
+    ...(isTheFirst ? warningOfTheRay(situation.level) : []),
+    ...(isHurried ? [hint("Finis avant le premier objet si tu peux, puis mets en pause.")] : []),
+    main("C'est fait", () => guide.answer(isTheFirst ? "un ennemi en moins" : "niveau vidé", ...isDone())),
+    ...(isTheFirst ? [...throughTheRay(situation.level, guide, isDone), quiet("J'ai tué les deux", () => guide.answer("niveau vidé", ...afterAFight({ deaths: situation.enemies })))] : []),
+    ...(isHurried ? [quiet("Le premier objet est là et je n'ai pas fini", tooLate)] : []),
+    ...restOfThePlan(route, guide),
+  ];
+}
+
+function warningOfTheRay(level) {
+  return level === LEVEL_OF_THE_RAY ? [warning(RAY)] : [];
+}
+
+/** What the player did before they saw that their bombs were blue counts too. */
+function throughTheRay(level, guide, whatIsDone = () => []) {
+  if (level !== LEVEL_OF_THE_RAY) return [];
+  const label = whatIsDone().length > 0 ? "C'est fait, mais mes bombes sont bleues" : "Mes bombes sont devenues bleues";
+  return [quiet(label, () => guide.answer("bombes bleues", ...whatIsDone(), { type: "blueBombs" }))];
+}
 
 function planOf(route, guide) {
   return [

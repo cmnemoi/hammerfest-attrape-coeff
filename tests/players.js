@@ -1,6 +1,6 @@
 // A player who follows the orders of the tool, in a game whose dice roll behind their back.
 import { Chances } from "../site/domain/chances.js";
-import { afterADeath, afterAFight, afterAFlight, afterALetter, isSearching, nextStep } from "../site/domain/coach.js";
+import { afterADeath, afterAFight, afterAFlight, afterALetter, afterTheBlueBombs, isSearching, nextStep } from "../site/domain/coach.js";
 import { COSTS } from "../site/domain/costs.js";
 import { Dice, advanceBy } from "../site/domain/dice.js";
 import { enterLevel } from "../site/domain/entry.js";
@@ -104,8 +104,9 @@ export class Player {
       effect: () => this.sees({ effect: this.drawn.effect }),
       letterName: () => this.sees({ letter: this.drawn.letter }),
       points: () => this.sees({ points: this.drawn.points }),
-      letter: () => this.seesTheLetter(step.number),
+      letter: () => this.seesTheLetter(step.number, { isTheNext: step.isAfterAFight }),
       kill: () => this.fights(step),
+      dieToLoseTheBlueBombs: () => this.rolls("deathWithTheFireball").tells(...afterTheBlueBombs({ bombs: 0 })),
       die: () => this.diesAfter(step.bombs),
       leave: () => this.leavesAfter(step.bombs),
       plan: () => this.tells({ type: "agreed" }),
@@ -130,8 +131,8 @@ export class Player {
     return this.tells({ type: "sighting", sighting: clues });
   }
 
-  seesTheLetter(number = this.lettersSeen + 1) {
-    let cell = null;
+  seesTheLetter(number = this.lettersSeen + 1, { isTheNext = false } = {}) {
+    let cell = isTheNext ? this.#watchesALetter() : null;
     while (this.lettersSeen < number) cell = this.#watchesALetter();
     return this.tells(...afterALetter(number, this.habits.click(cell, levels[this.level]), this.situation));
   }
@@ -157,12 +158,26 @@ export class Player {
     this.tells(...afterALetter(2, null, this.situation));
   }
 
-  fights({ enemies = 1, isExact = true, isAfterTheStars = false } = {}) {
+  fights({ enemies = 1, counts = "everything", isAfterTheStars = false } = {}) {
     if (isAfterTheStars) this.#waitsForTheSecondLetter();
+    if (counts === "nothing") return this.#fightsWithoutCounting(enemies);
     const fight = { bombs: enemies * 2, landings: 0, letters: 0, deaths: enemies };
     for (let count = 0; count < enemies; count++) this.rolls("bomb").rolls("bomb").rolls("death");
     const told = this.habits.tell(fight);
-    return this.tells(...afterAFight({ ...told, landings: isExact ? told.landings : null }));
+    return this.tells(...afterAFight({ ...told, landings: counts === "everything" ? told.landings : null }));
+  }
+
+  /** Some bombs miss, the frozen enemy lands here and there, and a letter falls meanwhile or not. */
+  #fightsWithoutCounting(enemies) {
+    for (let count = 0; count < enemies; count++) {
+      const luck = new Dice(this.state);
+      const [missed, landings, letters] = [luck.roll(4), luck.roll(5), luck.roll(2)];
+      for (let bomb = 0; bomb <= missed; bomb++) this.rolls("bomb");
+      for (let landing = 0; landing < landings; landing++) this.rolls("landing");
+      if (this.lettersSeen >= 2 && letters === 1) this.#watchesALetter();
+      this.rolls("death");
+    }
+    return this.tells(...afterAFight({ deaths: enemies }));
   }
 }
 

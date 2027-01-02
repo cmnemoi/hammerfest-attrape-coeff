@@ -9,7 +9,7 @@ import { keyOf, requestFor, requestThroughTwoLevels } from "./scan.js";
 import { statesAfterTheEffectIsTaken, statesAfterTheStars } from "./stars.js";
 
 /** From there, we act as if the likeliest state was the right one. */
-const SURE = 0.75;
+export const SURE = 0.75;
 const SURE_OF_A_COUNT = 0.5;
 
 /** A letter falls among the stars, and the next one after them. */
@@ -45,6 +45,9 @@ const BOREDOM_BETWEEN_LETTERS = Chances.among([[0, 9], [1, 1]]);
  * when they want to see the other objects.
  * `flight` with the bombs that they counted above the screen.
  * `effectTaken` with the effect object that Igor took: it stops sparkling. `effectLeft` when the player does not want it.
+ *
+ * `uncountedFight` before the `death` of an enemy when the player counted nothing. `blueBombs` when Igor went through the
+ * ray of level 6: his bombs do not roll the dice any more, until he dies.
  *
  * `doubleKill` when one bomb killed two enemies: the next level then has two different letters, and other draws.
  *
@@ -100,6 +103,9 @@ function startAt(level, { levels }) {
     /** When Igor died, the fireball starts its minute again. The letters do not. */
     lastDeath: { seconds: 0, falls: 0 },
     deathsHere: 0,
+    /** How many letters had fallen when an enemy died without any count. */
+    lettersUntilTheUncountedFight: 0,
+    hasBlueBombs: false,
     /** What had rolled the dice when Igor died. Null once a letter fell after that. */
     rolledBeforeTheDeath: null,
     /** What we saw in the level before, and what rolled the dice there. */
@@ -121,6 +127,8 @@ const nothingKnown = {
   certainty: 0,
   /** When we can act, without more clues. */
   isSure: false,
+  /** When the player counted what rolled the dice since then. */
+  isCounted: true,
   /** When no letter fell in the level before: a fight that was not counted well could still change everything. */
   isUnverified: false,
 };
@@ -159,6 +167,8 @@ const CHANGES = {
   doubleKill: (situation) => ({ ...situation, isNextLevelStrange: true }),
   deathWithTheFireball: (situation, _event, game) => afterADeath(situation, game),
   aboutBombs: (situation, { count }, game) => afterAboutSomeBombs(situation, count, game),
+  uncountedFight: (situation, { type }, game) => afterAnUncountedFight(afterRolls(situation, type, game)),
+  blueBombs: (situation) => ({ ...situation, hasBlueBombs: true }),
   clearedEarly: (situation, { type }, game) => ({ ...afterRolls(situation, type, game), enemies: 0 }),
 };
 
@@ -182,6 +192,13 @@ function afterRolls(situation, type, { missingQuests = [] }) {
   });
 }
 
+/** A letter usually falls meanwhile, and the player shows the next one. */
+function afterAnUncountedFight(situation) {
+  if (situation.phase !== "following") return situation;
+  const falls = [...situation.falls, null];
+  return { ...situation, falls, lettersUntilTheUncountedFight: falls.length };
+}
+
 function afterAboutSomeBombs(situation, count, { missingQuests = [] }) {
   const secondsInTheLevel = situation.secondsInTheLevel + count * secondsPerBomb(missingQuests, situation.hasTheLamp);
   return located({ ...situation, rolled: situation.rolled.plus(aboutBombs(count)), secondsInTheLevel });
@@ -189,7 +206,7 @@ function afterAboutSomeBombs(situation, count, { missingQuests = [] }) {
 
 /** The letters went on falling while the player waited for the fireball. Nobody counts them. */
 function afterADeath(situation, game) {
-  const dead = { ...afterRolls(situation, "deathWithTheFireball", game), deathsHere: situation.deathsHere + 1 };
+  const dead = { ...afterRolls(situation, "deathWithTheFireball", game), deathsHere: situation.deathsHere + 1, hasBlueBombs: false };
   if (situation.phase !== "following" || situation.enemies === 0) return dead;
   const seconds = situation.lastDeath.seconds + SECONDS_UNTIL_THE_FIREBALL_KILLS;
   const unseen = Math.max(0, Math.floor(seconds / SECONDS_BETWEEN_LETTERS) - situation.falls.length);
@@ -350,11 +367,13 @@ function following(situation, dice) {
 }
 
 /** Where the dice most likely are now. */
-function located(situation) {
+function located(unplaced) {
+  const isCounted = unplaced.rolled.certainty >= SURE_OF_A_COUNT;
+  const situation = { ...unplaced, isCounted };
   const { phase, dice, arrivals, rolled } = situation;
   if (isBlind(situation)) return situation;
   if (phase === "following") {
-    const isSure = dice.certainty >= SURE && rolled.certainty >= SURE_OF_A_COUNT;
+    const isSure = dice.certainty >= SURE && isCounted;
     return { ...situation, isSure, certainty: dice.certainty, state: advanceBy(dice.likeliest, rolled.likeliest) };
   }
   const [{ state, drawn }] = arrivals;

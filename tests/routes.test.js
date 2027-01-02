@@ -19,7 +19,7 @@ function before(rolls) {
   const { rolls: farther } = findRareEntries(advanceBy(here(), rolls), 5000, completeStock, wanted)[0];
   return advanceBy(here(), farther);
 }
-const starts = Array.from({ length: 40 }, (_, index) => advanceBy(here(), index * 1000));
+const starts = Array.from({ length: 150 }, (_, index) => advanceBy(here(), index * 1000));
 const plansFromEverywhere = (situation, missingQuests) => starts.flatMap((state) => plan({ state, ...situation }, missingQuests));
 
 const lastStageOf = ({ stages }) => stages.at(-1);
@@ -72,8 +72,10 @@ test("a player with one bomb at once explodes fewer of them before the fireball"
   assert.ok(mostCalm(plansFromEverywhere(longAfterTheEntry, withoutTheSecondBomb)) < mostCalm(plansFromEverywhere(longAfterTheEntry)));
 });
 
-test("nobody has to count more than 20 bombs exactly", () => {
-  const bombsToCount = plansFromEverywhere().flatMap(({ stages }) => stages.map(({ bombs }) => bombs));
+test("nobody has to count more than 20 bombs exactly, apart from those of the fight that nobody counts", () => {
+  const ROLLS_OF_A_FIGHT_WITHOUT_COUNT = 16;
+  const usual = ({ level, bombs }) => (levels[level].enemies > 1 ? bombs - ROLLS_OF_A_FIGHT_WITHOUT_COUNT : bombs);
+  const bombsToCount = plansFromEverywhere().flatMap(({ stages }) => stages.map(usual));
   assert.ok(Math.max(...bombsToCount) <= 20);
 });
 
@@ -96,7 +98,7 @@ test("a level that is already clear needs no more rolls for its enemies", () => 
 });
 
 test("from level 6, the object can only appear in the next level", () => {
-  const routes = plan({ state: before(2 * ROLLS_TO_KILL + BOMBS), level: 6, enemies: 2 });
+  const routes = plan({ state: before(ROLLS_TO_KILL + BOMBS), level: 6, enemies: 1 });
   assert.ok(routes.length > 0);
   for (const { stages } of routes) assert.deepEqual(stages.map(({ level }) => level), [6]);
 });

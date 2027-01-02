@@ -22,10 +22,21 @@ export const PACES = {
 /** The stars begin after 8 seconds: a person who tried could not kill two enemies before. */
 const MOST_ENEMIES_IN_A_HURRY = 1;
 const SPARE_PER_ENEMY = 4;
+/** Nobody counts what happens to the first of two enemies: bombs, landings and letters can roll that many times. */
+const SPARE_OF_AN_UNCOUNTED_FIGHT = 16;
+/** No letter falls between that fight and the death. */
+const SPARE_OF_AN_UNCOUNTED_FIGHT_BEFORE_A_DEATH = 8;
+/** A letter must fall between the two fights. */
+const SECONDS_BETWEEN_TWO_FIGHTS = 10;
 const SECONDS_BETWEEN_LEVELS = 4;
 
-/** It takes 60 seconds with 3 lives, and 52 with 6. Nobody plays exactly as quickly as we think. */
-const SECONDS_BEFORE_THE_FIREBALL = 49;
+/** With 3 lives or fewer. Each other one makes it come 5 % faster, so after 52 seconds with 6. */
+const SECONDS_BEFORE_THE_FIREBALL = 60;
+const LIVES_BEFORE_IT_COMES_FASTER = 3;
+const SPEED_PER_LIFE = 0.05;
+const MOST_LIVES = 6;
+/** Nobody plays exactly as quickly as we think. */
+const SECONDS_TO_SPARE = 3;
 
 /** Igor does not survive the fireball here: he can throw bombs until it reaches him. */
 const SECONDS_BEFORE_A_DEATH = 58;
@@ -35,20 +46,49 @@ const LETTERS_IN_A_LIFE = 6;
 const SECONDS_TO_FIND_THE_DICE_AGAIN = 20;
 const LETTERS_TO_FIND_THE_DICE_AGAIN = 2;
 /** Nobody knows exactly how many bombs exploded before a death: the last ones make up for it. */
-export const SPARE_AFTER_A_DEATH = 12;
+const SPARE_AFTER_A_DEATH = 12;
 
-/** Where the dice are when the enemies of this level are dead, once its stars are over. */
-export function clearingNow({ state, level, enemies, secondsOfThisLife }, game) {
+/** The fewest bombs that a route with deaths can have: otherwise the object could be behind us before the last ones. */
+export function spareOfTheDeaths(enemies) {
+  return SPARE_AFTER_A_DEATH + Math.max(0, enemies - 1) * SPARE_OF_AN_UNCOUNTED_FIGHT_BEFORE_A_DEATH;
+}
+
+/** How many of the `bombs` explode before the first death: enough must be left for each time that we lose the count. */
+export function bombsBeforeTheFirstDeath({ bombs, deaths, enemies }, { bombsNow }) {
+  const spare = spareOfTheDeaths(enemies) + (deaths - 1) * SPARE_AFTER_A_DEATH;
+  return Math.max(0, Math.min(bombsNow, bombs - spare));
+}
+
+function secondsToClear(enemies) {
+  return enemies * SECONDS_TO_KILL + Math.max(0, enemies - 1) * SECONDS_BETWEEN_TWO_FIGHTS;
+}
+
+function spareOfTheFights(enemies) {
+  return enemies * SPARE_PER_ENEMY + spareOfTheUncountedFights(enemies);
+}
+
+/** Every enemy but the last one dies without any count. */
+function spareOfTheUncountedFights(enemies) {
+  return Math.max(0, enemies - 1) * SPARE_OF_AN_UNCOUNTED_FIGHT;
+}
+
+/**
+ * Where the dice are when the enemies of this level are dead, once its stars are over. When something was not counted,
+ * the object cannot be right after this level, unless a death corrects the count.
+ */
+export function clearingNow({ state, level, enemies, secondsOfThisLife, isCounted = true }, game) {
   return {
     state: advanceBy(state, enemies * ROLLS_TO_KILL),
     rolls: enemies * ROLLS_TO_KILL,
-    spare: enemies * SPARE_PER_ENEMY,
-    seconds: enemies * SECONDS_TO_KILL,
+    spare: spareOfTheFights(enemies),
+    rollsNotCounted: spareOfTheUncountedFights(enemies),
+    seconds: secondsToClear(enemies),
+    isCounted,
     isCalm: true,
     isVerified: true,
     stages: [],
     stage: { level, pace: "now" },
-    calmBombs: bombsBeforeTheFireball(secondsOfThisLife + enemies * SECONDS_TO_KILL, game),
+    calmBombs: bombsBeforeTheFireball(secondsOfThisLife + secondsToClear(enemies), game),
   };
 }
 
@@ -61,20 +101,21 @@ export function clearingsAfter(clearing, bombs, game) {
     seconds: clearing.seconds + bombs * game.secondsPerBomb + SECONDS_BETWEEN_LEVELS,
     isCalm: clearing.isCalm,
     isVerified: clearing.isVerified,
+    isCounted: true,
     stages: [...clearing.stages, { ...clearing.stage, bombs }],
   };
   return clearingsOf({ level, enemies: game.levels[level].enemies }, enter(level, exit.state, game), exit, game);
 }
 
 /**
- * What some deaths change in a level. Igor can stay there when the fireball kills him: it then starts its minute again.
+ * What some deaths change in a level. Only one enemy is left alive before the first one. Igor can stay there when the fireball kills him: it then starts its minute again.
  * `rolls` of the dice without any bomb and without the fights, `bombsNow` before the first death, and `mostBombs` in all.
  */
-export function livesSpentIn({ deaths, fallen, enemies, secondsOfThisLife }, { secondsPerBomb, secondsPerBombAfterADeath, mostBombsToCount }) {
+export function livesSpentIn({ deaths, fallen, enemies, secondsOfThisLife }, { secondsPerBomb, secondsPerBombAfterADeath, mostBombsToCount, lives = MOST_LIVES }) {
   const afterADeath = { secondsPerBomb: secondsPerBombAfterADeath };
-  const bombsNow = bombsUntil(SECONDS_BEFORE_A_DEATH, secondsOfThisLife, { secondsPerBomb });
+  const bombsNow = bombsUntil(SECONDS_BEFORE_A_DEATH, secondsOfThisLife + Math.max(0, enemies - 1) * SECONDS_TO_KILL, { secondsPerBomb });
   const bombsOfALife = bombsUntil(SECONDS_BEFORE_A_DEATH, SECONDS_TO_FIND_THE_DICE_AGAIN, afterADeath);
-  const lastBombs = Math.min(mostBombsToCount, bombsBeforeTheFireball(SECONDS_TO_FIND_THE_DICE_AGAIN + enemies * SECONDS_TO_KILL, afterADeath));
+  const lastBombs = Math.min(mostBombsToCount, bombsBeforeTheFireball(SECONDS_TO_FIND_THE_DICE_AGAIN + SECONDS_TO_KILL, { ...afterADeath, lives: lives - deaths }));
   const letters = LETTERS_IN_A_LIFE - (fallen % LETTERS_IN_A_LIFE) + (deaths - 1) * LETTERS_IN_A_LIFE + LETTERS_TO_FIND_THE_DICE_AGAIN;
   return {
     rolls: letters * ROLLS_OF_A_FALL + deaths * COSTS.deathWithTheFireball.rolls,
@@ -96,13 +137,14 @@ export function enter(level, state, { levels, stock }) {
 export function clearingsOf({ level, enemies }, afterTheEntry, exit, game) {
   const paces = exit.isVerified && enemies <= MOST_ENEMIES_IN_A_HURRY ? ["fast", "stars"] : ["stars"];
   return paces.map((pace) => {
-    const seconds = PACES[pace].seconds + enemies * SECONDS_TO_KILL;
+    const seconds = PACES[pace].seconds + secondsToClear(enemies);
     const state = advanceBy(stateAfterTheWait(afterTheEntry, pace), enemies * ROLLS_TO_KILL);
     return {
       ...exit,
       state,
       rolls: exit.rolls + rollsBetween(exit.state, state),
-      spare: PACES[pace].spare + enemies * SPARE_PER_ENEMY,
+      spare: PACES[pace].spare + spareOfTheFights(enemies),
+      rollsNotCounted: spareOfTheUncountedFights(enemies),
       seconds: exit.seconds + seconds,
       isVerified: pace === "stars",
       stage: { level, pace },
@@ -112,7 +154,11 @@ export function clearingsOf({ level, enemies }, afterTheEntry, exit, game) {
 }
 
 export function bombsBeforeTheFireball(secondsInTheLevel, game) {
-  return bombsUntil(SECONDS_BEFORE_THE_FIREBALL, secondsInTheLevel, game);
+  return bombsUntil(secondsBeforeTheFireball(game) - SECONDS_TO_SPARE, secondsInTheLevel, game);
+}
+
+function secondsBeforeTheFireball({ lives = MOST_LIVES }) {
+  return SECONDS_BEFORE_THE_FIREBALL / (1 + SPEED_PER_LIFE * Math.max(0, lives - LIVES_BEFORE_IT_COMES_FASTER));
 }
 
 export function bombsUntil(secondsAtTheEnd, secondsInTheLevel, { secondsPerBomb }) {

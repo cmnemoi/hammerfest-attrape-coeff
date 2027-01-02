@@ -1,6 +1,7 @@
 import { ROLLS_TO_KILL, secondsPerBomb } from "./costs.js";
 import { advance, advanceBy, faceShown } from "./dice.js";
-import { LAST_LEVEL, SECONDS_OF_A_LIFE, SPARE_AFTER_A_DEATH, clearingNow, clearingsAfter, clearingsOf, livesSpentIn } from "./stages.js";
+import { livesAtTheStart } from "./quests.js";
+import { LAST_LEVEL, SECONDS_OF_A_LIFE, bombsBeforeTheFirstDeath, clearingNow, clearingsAfter, clearingsOf, livesSpentIn, spareOfTheDeaths } from "./stages.js";
 
 const BOMB_CHOICES = 3;
 
@@ -46,16 +47,16 @@ export function findRareEntries(state, farthest, stock, { kinds, rarities, objec
  * `state` is the one after the entry when we have just arrived. Otherwise the stars are already over.
  */
 export function planRoutes(situation, { levels, stock, wanted, missingQuests = [] }) {
-  const { state, level, enemies, secondsInTheLevel = 0, lastDeath = { seconds: 0 }, hasJustArrived = false, canHurry = false } = situation;
+  const { state, level, enemies, secondsInTheLevel = 0, lastDeath = { seconds: 0 }, livesLost = 0, hasJustArrived = false, canHurry = false } = situation;
   const secondsOfThisLife = secondsInTheLevel - lastDeath.seconds;
   if (level > LAST_LEVEL) return [];
   const bombSeconds = secondsPerBomb(missingQuests);
   const bombsToDodge = Math.floor(SECONDS_TO_DODGE / bombSeconds);
-  const game = { levels, stock, bombsToDodge, mostBombsToCount: MOST_BOMBS_TO_COUNT, secondsPerBomb: bombSeconds, secondsPerBombAfterADeath: bombSeconds, entries: findRareEntries(state, FARTHEST_ROLL, stock, wanted) };
-  const start = { state, rolls: 0, seconds: 0, isCalm: true, isVerified: canHurry, stages: [] };
+  const game = { levels, stock, bombsToDodge, mostBombsToCount: MOST_BOMBS_TO_COUNT, secondsPerBomb: bombSeconds, secondsPerBombAfterADeath: bombSeconds, lives: livesAtTheStart(missingQuests) - livesLost, entries: findRareEntries(state, FARTHEST_ROLL, stock, wanted) };
+  const start = { state, rolls: 0, seconds: 0, isCalm: true, isVerified: canHurry, isCounted: true, stages: [] };
   const clearings = hasJustArrived
     ? clearingsOf({ level, enemies }, state, start, game)
-    : [clearingNow({ state, level, enemies, secondsOfThisLife }, game)];
+    : [clearingNow({ ...situation, secondsOfThisLife }, game)];
   const deaths = hasJustArrived ? [] : routesThroughDeaths({ ...situation, secondsOfThisLife }, game);
   return [...clearings.flatMap((clearing) => routesFrom(clearing, game)), ...deaths]
     .sort(
@@ -75,7 +76,7 @@ function deathsTooMany({ deaths }) {
 
 /** From a level that is clear: we look for the object in the next one, or go on through it. */
 function routesFrom(clearing, game) {
-  return [...routesThatEndIn(clearing, game), ...routesThroughTheNextLevel(clearing, game)];
+  return [...(clearing.isCounted ? routesThatEndIn(clearing, game) : []), ...routesThroughTheNextLevel(clearing, game)];
 }
 
 /** An enemy must be alive, since the letters only fall with one, and a letter tells where the dice are after the death. */
@@ -85,12 +86,12 @@ function routesThroughDeaths({ level, enemies, falls = [], secondsOfThisLife, de
   return Array.from({ length: mostDeaths }, (_, index) => index + 1).flatMap((deaths) => {
     const lives = livesSpentIn({ deaths, fallen: falls.length, enemies, secondsOfThisLife }, game);
     const rolls = lives.rolls + enemies * ROLLS_TO_KILL;
-    const target = game.entries.find((entry) => entry.rolls >= rolls + SPARE_AFTER_A_DEATH);
+    const target = game.entries.find((entry) => entry.rolls >= rolls + spareOfTheDeaths(enemies));
     const bombs = target ? target.rolls - rolls : Infinity;
     if (bombs > lives.mostBombs) return [];
     return [
       {
-        stages: [{ level, pace: "now", bombs: Math.min(lives.bombsNow, bombs - SPARE_AFTER_A_DEATH) }],
+        stages: [{ level, pace: "now", bombs: bombsBeforeTheFirstDeath({ bombs, deaths, enemies }, lives) }],
         object: target.object,
         deaths,
         isCalm: true,
@@ -101,10 +102,10 @@ function routesThroughDeaths({ level, enemies, falls = [], secondsOfThisLife, de
   });
 }
 
-function routesThatEndIn({ stage, stages, rolls, spare, seconds, isCalm, calmBombs }, { entries, secondsPerBomb, bombsToDodge }) {
+function routesThatEndIn({ stage, stages, rolls, spare, rollsNotCounted, seconds, isCalm, calmBombs }, { entries, secondsPerBomb, bombsToDodge }) {
   const target = entries.find((entry) => entry.rolls >= rolls + spare);
   const bombs = target ? target.rolls - rolls : Infinity;
-  if (bombs > Math.min(MOST_BOMBS_TO_COUNT, calmBombs + bombsToDodge)) return [];
+  if (bombs > Math.min(MOST_BOMBS_TO_COUNT + rollsNotCounted, calmBombs + bombsToDodge)) return [];
   return [
     {
       stages: [...stages, { ...stage, bombs }],
