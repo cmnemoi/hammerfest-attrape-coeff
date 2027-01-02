@@ -44,7 +44,13 @@ With the lamp, Igor can stay in the air: each bomb that he throws there lifts hi
 
 The tool counts on 0.35 seconds for each bomb. It expects about 1 mistake for 100 bombs, and it plans a level after the flight to find the dice again.
 
-Igor takes the lamp at any time among its stars, so nobody knows how many times they rolled the dice. After three letters, several states are still possible, less than 700 rolls apart. The tool does not wait for more: the fireball would come before the flight. It chooses the number of bombs that leads near the object from most of these states. In simulated games, where the player miscounted the bombs of the flight by about 1 %, 88 plans with a flight out of 100 then gave the object.
+Igor takes the lamp at any time among its stars, so nobody knows how many times they rolled the dice. After three letters, several states are still possible, less than 700 rolls apart. It asks for a fourth letter when the likeliest state has less than 60 chances out of 100. It does not wait for more by itself: the fireball would come before the flight. It then chooses the number of bombs that leads near the object from most of these states. In simulated games, where the player miscounted the bombs of the flight by about 1 %, 96 plans with a flight out of 100 then gave the object. They were 88 before the fourth letter: most of the others took off from the wrong place.
+
+## When the count is wrong
+
+A player can forget a death, a letter or a fight. The tool gives 1 chance out of 10 to that. It then looks at each place up to 1,500 rolls before or after the one that the count gives, and keeps those that fit what the player sees.
+
+In simulated games where 90 to 300 rolls were forgotten, the objects of the next level gave the right place 96 times out of 100. In the same level, five letters were enough on average. When nothing fits, the tool starts a new search.
 
 ## When nobody has to count
 

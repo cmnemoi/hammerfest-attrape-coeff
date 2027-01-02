@@ -17,13 +17,25 @@ The list says how many games can give an object of each group. We simulated them
 2. Read the plan. It has a line for each level, with the bombs, the deaths, and where the object appears.
 3. Click "C'est parti", and follow the orders. The tool computes the numbers again in each level. "Tout le plan" shows what is left.
 
-If the card says "Impossible dans cette partie", no plan leads to your object before level 7. Start a new game, or click "Voir les objets à portée" to take another one.
+If the card says "Impossible dans cette partie", no plan leads to your object before level 7. The card also shows the other objects that you can still reach: touch one to see its plan, or start a new game.
+
+## Show more letters
+
+The line above the card says how sure the tool is of the dice, for instance "Seed presque trouvée, sûr à 42 %". When you have the time, you can make it surer before you kill the last enemy.
+
+1. Click "Montrer d'autres lettres". If a letter is already there, wait for the next one.
+2. Show where each new letter lands, as many times as you want. Look at the line change: first "Encore 100 seeds possibles", then a percentage that goes up.
+3. Click "Ça suffit, je continue".
+
+In the three games that we tried, six letters in level 2 were enough to be more than 90 % sure, so the plan came before level 3.
+
+No letter falls once the last enemy is dead. The simple mode does not have this button.
 
 ## Fly above the screen
 
 For the objects that are far, the plan goes through the black lamp. With it, Igor throws 4 more bombs at once, which is enough to stay in the air.
 
-1. When the card says "Prends la lampe noire", take it as soon as it appears. Then show the second and the third letters.
+1. When the card says "Prends la lampe noire", take it as soon as it appears. Then show the second and the third letters. The tool asks for a fourth one when it still hesitates: a flight from the wrong place would be for nothing.
 2. Kill the enemies at once: the fireball comes about 20 seconds later.
 3. Climb on the highest platform, jump, and throw a bomb in the air.
 4. Go to one side for a third of a second, throw a bomb, go to the other side, and do it again. Each bomb lifts Igor.

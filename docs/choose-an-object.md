@@ -32,7 +32,7 @@ The exact places are hard to read. To tell only the names at level 2, untick "Mo
 
 ## Kill the enemies
 
-Once the tool knows the dice, most fights need no count at all: kill the enemies and click "C'est fait". The next level tells the tool where the dice are.
+Once the tool knows the dice, most fights need no count at all: kill the enemies and click "C'est fait". The next level tells the tool where the dice are. If you counted everything anyway, open "J'ai tout compté quand même" and say it: the tool is then surer.
 
 Only the last fight before the object needs care:
 
