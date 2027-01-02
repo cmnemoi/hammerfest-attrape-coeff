@@ -52,6 +52,14 @@ A player can forget a death, a letter or a fight. The tool gives 1 chance out of
 
 In simulated games where 90 to 300 rolls were forgotten, the objects of the next level gave the right place 96 times out of 100. In the same level, five letters were enough on average. When nothing fits, the tool starts a new search.
 
+Only the last fight before the object has no letter to correct it. We simulated games where the player counted this fight wrong by one bomb:
+
+| Last fights counted wrong | Games that gave the promised object |
+| --- | --- |
+| None | 26 out of 30 |
+| 15 out of 100 | 20 out of 30 |
+| 30 out of 100 | 16 out of 32 |
+
 ## When nobody has to count
 
 A letter falls on one place out of the whole level, so it tells where the dice are, even after a fight that nobody counted. But no letter falls once the level is clear: a mistake about the last enemy can only be corrected in the next level. That is too late when the object is there.

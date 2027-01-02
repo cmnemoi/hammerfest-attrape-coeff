@@ -34,7 +34,9 @@ The exact places are hard to read. To tell only the names at level 2, untick "Mo
 
 ## Show more letters
 
-The line above the card says how sure the tool is, for instance "Seed presque trouvée, sûr à 42 %". In each level, you can make it surer before you kill the last enemy.
+The line above the card says how sure the tool is, for instance "Seed presque trouvée, sûr à 42 %". Once the seed is found, the tool keeps it. After a fight or a death, the line says "Seed trouvée, compte à recaler": the tool only needs a letter or an object to know how far the dice rolled. This is normal.
+
+In each level, you can make the tool surer before you kill the last enemy.
 
 1. Click "Montrer d'autres lettres". If a letter is already there, wait for the next one.
 2. Show where each new letter lands, as many times as you want.
@@ -50,7 +52,7 @@ Only the last fight before the object needs care:
 
 1. With two enemies, the card says "Tue un seul ennemi, celui du haut". Count nothing. Keep the lowest one alive, because no letter appears without an enemy.
 2. Show where the next letter lands. If a letter is already there, wait for the one after it.
-3. Kill the last enemy, and count your bombs since your last answer. Count also each time the frozen enemy rests on a platform, even for an instant before it slides. An enemy that flies straight into the void counts for 0, and so does one that hits a wall or the side of a platform.
+3. Kill the last enemy just after a letter lands: the next one only falls 10 seconds later. Count your bombs since your last answer. Count also each time the frozen enemy rests on a platform, even for an instant before it slides. An enemy that flies straight into the void counts for 0, and so does one that hits a wall or the side of a platform.
 
 ## Follow the orders
 
@@ -75,8 +77,17 @@ The fireball ends a series of bombs after about a minute. When Igor dies, it goe
 
 Before the game, "Vies que tu veux bien perdre" sets how many lives the tool can ask for. By default, it is all the lives that your quests give you, 6 at most: no game goes far enough to miss them. With 0, it never asks. The tool never asks for more than 4 deaths in the same level, because each one is a minute of waiting. In the games that we simulated, six lives gave at least five times as many objects as none.
 
+## If the object does not come
+
+One bomb, one letter or one landing that you counted wrong is enough to give another object.
+
+1. Click "Non, c'est un autre objet", then show what came instead.
+2. The card says how many rolls your count was wrong by, and what it can be.
+3. Go on: the tool knows where the dice are again. In level 7, the game is over.
+
 ## If something goes wrong
 
+- If the tool seems wrong, click "Copier la partie pour signaler un problème" and paste the text in your message. It has your answers and your missing quests, without your name.
 - "Retour" takes back your last answer. Use it after a wrong click.
 - If you lost count, choose "J'ai perdu le compte". The tool finds the dice again in the next levels.
 - Kill the enemies one at a time. Two enemies with one bomb put two different letters in the next level, which the tool cannot read. It starts again in the level after.
