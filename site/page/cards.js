@@ -1,6 +1,6 @@
 /** What the player reads and answers at each step of the game. A new step only needs a new card here. */
 import catalogue from "../domain/catalogue.js";
-import { afterADeath, afterAFight, afterAFlight, afterALetter, afterTheBlueBombs } from "../domain/coach.js";
+import { afterADeath, afterADoubleKill, afterAFight, afterAFlight, afterALetter, afterTheBlueBombs } from "../domain/coach.js";
 import { isBlind } from "../domain/journey.js";
 import { boardOf } from "./board.js";
 import { seriesInTheAir, seriesOf, waysToTellTheBombs } from "./bombs.js";
@@ -8,7 +8,7 @@ import { MEDIUM, SMALL, act, hint, list, main, make, quiet, stepper, title, titl
 import { isFirstInItsLevel, nameOf, objectNumbered, objectPicker, prize } from "./objects.js";
 import { bubbleOf, pictureOf } from "./pictures.js";
 import { targetsWithinReach } from "./targets.js";
-import { certaintyInWords, countOfBombs, effortInWords, fightInWords, letterOnTheBubble, missInWords, orderToDie, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, whenToKill, whereALetterLands, whichLetter } from "./words.js";
+import { certaintyInWords, countOfBombs, effortInWords, fightInWords, letterOnTheBubble, missInWords, orderToDie, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, whenToKill, whereALetterLands, whichLetter, whomToKillFirst } from "./words.js";
 
 const LAST_LEVEL = 6;
 const LEVEL_OF_THE_RAY = 6;
@@ -131,6 +131,7 @@ export const CARDS = {
     ...seriesOf(bombs, "attends la boule de feu"),
     ...waysToTellTheBombs(bombs, "C'est fait, la boule de feu m'a tué", (count) => guide.answer(`${countOfBombs(count)} à peu près, une vie en moins`, ...afterADeath({ bombs: count })), "J'en ai fait exploser bien plus ou bien moins"),
     quiet(enemies === 1 ? "J'ai tué l'ennemi" : "J'ai tué les ennemis", () => guide.answer("ennemis morts trop tôt", { type: "aboutBombs", count: bombs }, ...afterAFight({ bombs: 0, letters: 0, deaths: enemies }))),
+    ...bothAtOnce(situation, guide),
     quiet("Je ne veux plus perdre de vie", () => guide.keepTheOtherLives()),
     ...moreLetters({ canWatchLetters }, guide),
     ...restOfThePlan(route, guide),
@@ -193,7 +194,7 @@ function countedFight({ enemies, isHurried, isAfterTheStars, counts, route, canW
   const tooLate = () => guide.answer("trop tard pour finir avant le premier objet", ...afterAFight({ ...fight(0), landings: 0 }), { type: "late" });
   return [
     title(whenToKill({ isHurried, isAfterTheStars }, hasFoughtHere ? "Tue le dernier ennemi" : orderToKill(enemies))),
-    hint(`${isAfterTheStars ? `${whichLetter(LETTER_TO_WAIT_FOR, situation.lastDeath)} ` : ""}${isHurried ? "Finis avant le premier objet si tu peux, puis mets en pause." : "Quand c'est fini, mets en pause et reste dans le niveau."} Compte chaque bombe, celles qui ratent et celles qui touchent.`),
+    hint(`${isAfterTheStars ? `${whichLetter(LETTER_TO_WAIT_FOR, situation.lastDeath)} ` : ""}${isHurried ? "Finis avant le premier objet si tu peux, puis mets en pause." : "Quand c'est fini, mets en pause et reste dans le niveau."} Compte chaque bombe, celles qui ratent et celles qui touchent.${whomToKillFirst(enemies)}`),
     ...warningOfTheRay(situation.level),
     bombs.node,
     ...(isTheLastOne ? [warning(`C'est le seul combat qui doit être compté juste : à un près, c'est un autre objet qui vient.${isHurried ? "" : " Tue juste après une lettre : la suivante ne tombe que 10 secondes plus tard."}`), landings.node, hint("Parti droit dans le vide : 0. S'il se pose dessus, même un instant avant de glisser, compte 1 à chaque fois. Un choc contre le bord ou un mur ne compte pas.")] : [landingsIfCounted]),
@@ -202,6 +203,7 @@ function countedFight({ enemies, isHurried, isAfterTheStars, counts, route, canW
     ...throughTheRay(situation.level, guide, isDone),
     ...(isAfterTheStars ? [quiet("Tout est mort avant la deuxième lettre", () => guide.answer("mort avant la deuxième lettre", { type: "clearedEarly" }))] : []),
     ...(isHurried ? [quiet("Le premier objet est là et je n'ai pas fini", tooLate)] : []),
+    ...(isAfterTheStars ? [] : bothAtOnce(situation, guide, () => fight(enemies))),
     ...moreLetters({ canWatchLetters }, guide),
     ...restOfThePlan(route, guide),
   ];
@@ -212,18 +214,24 @@ function fightWithoutCounting({ enemies, isHurried, isTheFirst, route, canWatchL
   const isDone = () => afterAFight({ deaths: enemies });
   const tooLate = () => guide.answer("trop tard pour finir avant le premier objet", { type: "aboutBombs", count: 1 }, { type: "late" });
   return [
-    title(isTheFirst ? "Tue un seul ennemi, celui du haut" : whenToKill({ isHurried, isAfterTheStars: false }, orderToKill(enemies))),
-    hint(isTheFirst ? "Ne compte rien. Garde celui du bas en vie : tant qu'il est là, des lettres apparaissent et me recalent." : "Ne compte rien : je me recale tout seul après."),
+    title(isTheFirst ? "Tue un seul ennemi, celui du bas" : whenToKill({ isHurried, isAfterTheStars: false }, orderToKill(enemies))),
+    hint(isTheFirst ? "Ne compte rien. Garde celui du haut en vie : tant qu'il est là, des lettres apparaissent et me recalent." : `Ne compte rien : je me recale tout seul après.${whomToKillFirst(enemies)}`),
     ...(isTheFirst ? warningOfTheRay(situation.level) : []),
     ...(isHurried ? [hint("Finis avant le premier objet si tu peux, puis mets en pause.")] : []),
     ...warningOfTheDoubt({ canWatchLetters }, situation),
     main("C'est fait", () => guide.answer(isTheFirst ? "un ennemi en moins" : "niveau vidé", ...isDone())),
-    ...(isTheFirst ? [...throughTheRay(situation.level, guide, isDone), quiet("J'ai tué les deux", () => guide.answer("niveau vidé", ...afterAFight({ deaths: situation.enemies })))] : []),
+    ...(isTheFirst ? [...throughTheRay(situation.level, guide, isDone), quiet("J'ai tué les deux, une bombe chacun", () => guide.answer("niveau vidé", ...afterAFight({ deaths: situation.enemies })))] : []),
+    ...bothAtOnce(situation, guide),
     ...(isHurried ? [quiet("Le premier objet est là et je n'ai pas fini", tooLate)] : []),
     ...moreLetters({ canWatchLetters }, guide),
     countAnyway(enemies, guide),
     ...restOfThePlan(route, guide),
   ];
+}
+
+/** A frozen enemy that slides into another one kills it with the same bomb. */
+function bothAtOnce({ enemies }, guide, fight = () => ({})) {
+  return enemies > 1 ? [quiet("Les deux sont morts de la même bombe, ou l'un a emporté l'autre", () => guide.answer("deux ennemis d'un coup", ...afterADoubleKill(fight())))] : [];
 }
 
 /** An exact count leaves less doubt than none, for a player who wants to tell it. */

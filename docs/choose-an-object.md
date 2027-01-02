@@ -50,7 +50,7 @@ Once the tool knows the dice, most fights need no count at all: kill the enemies
 
 Only the last fight before the object needs care:
 
-1. With two enemies, the card says "Tue un seul ennemi, celui du haut". Count nothing. Keep the lowest one alive, because no letter appears without an enemy.
+1. With two enemies, the card says "Tue un seul ennemi, celui du bas". Count nothing. Keep the highest one alive, because no letter appears without an enemy. In the other order, the one that falls can take the other one away. If both die of the same bomb, click "Les deux sont morts de la même bombe".
 2. Show where the next letter lands. If a letter is already there, wait for the one after it.
 3. Kill the last enemy just after a letter lands: the next one only falls 10 seconds later. Count your bombs since your last answer. Count also each time the frozen enemy rests on a platform, even for an instant before it slides. An enemy that flies straight into the void counts for 0, and so does one that hits a wall or the side of a platform.
 
@@ -90,4 +90,4 @@ One bomb, one letter or one landing that you counted wrong is enough to give ano
 - If the tool seems wrong, click "Copier la partie pour signaler un problème" and paste the text in your message. It has your answers and your missing quests, without your name.
 - "Retour" takes back your last answer. Use it after a wrong click.
 - If you lost count, choose "J'ai perdu le compte". The tool finds the dice again in the next levels.
-- Kill the enemies one at a time. Two enemies with one bomb put two different letters in the next level, which the tool cannot read. It starts again in the level after.
+- Kill the enemies one at a time. Two enemies with one bomb put two different letters in the next level. If it happened, say it: once the seed is found, the tool keeps it. During the search, it starts again in the level after.

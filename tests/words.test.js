@@ -3,11 +3,13 @@ import { test } from "node:test";
 
 import { COSTS } from "../site/domain/costs.js";
 import catalogue from "../site/domain/catalogue.js";
-import { SURPRISES, distanceInWords, effortInWords, fightInWords, letterOnTheBubble, missInWords, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, seedInWords, whenToKill, whereALetterLands, whichLetter } from "../site/page/words.js";
+import { SURPRISES, distanceInWords, effortInWords, fightInWords, letterOnTheBubble, missInWords, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, seedInWords, whenToKill, whereALetterLands, whichLetter, whomToKillFirst } from "../site/page/words.js";
 
 test("an order is short and says how many", () => {
   assert.equal(orderToKill(1), "Tue l'ennemi");
   assert.equal(orderToKill(2), "Tue les 2 ennemis, un par un");
+  assert.equal(whomToKillFirst(1), "");
+  assert.match(whomToKillFirst(2), /celui du bas/);
   assert.equal(orderToLeave(0), "Sors du niveau");
   assert.equal(orderToLeave(1), "Fais exploser 1 bombe, puis sors");
   assert.equal(orderToLeave(23), "Fais exploser 23 bombes, puis sors");
@@ -52,7 +54,7 @@ test("the player reads the bombs of a flight in the order itself", () => {
 });
 
 test("the tool knows the cost of each surprise", () => {
-  for (const { type } of SURPRISES) assert.ok(type in COSTS || type === "doubleKill", type);
+  for (const { type } of SURPRISES) assert.ok(type in COSTS, type);
 });
 
 test("a letter has the name that the game shows, which is not English", () => {

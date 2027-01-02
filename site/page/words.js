@@ -140,6 +140,11 @@ export function missingInWords(quests) {
   return quests === 1 ? "Il t'en manque une. J'en tiens compte." : `Il t'en manque ${quests}. J'en tiens compte.`;
 }
 
+/** In the other order, the one that falls takes the other one away. */
+export function whomToKillFirst(enemies) {
+  return enemies > 1 ? " Commence par celui du bas." : "";
+}
+
 export function orderToKill(enemies) {
   return enemies === 1 ? "Tue l'ennemi" : `Tue les ${enemies} ennemis, un par un`;
 }
