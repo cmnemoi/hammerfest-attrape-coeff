@@ -7,6 +7,7 @@ import { Dice, advanceBy } from "../site/domain/dice.js";
 import { enterLevel } from "../site/domain/entry.js";
 import { groupsOfObjects, groupsOfOffers, rollsUntil, routeTo } from "../site/domain/hunt.js";
 import { Journey } from "../site/domain/journey.js";
+import { ROLLS_OF_A_FALL } from "../site/domain/level.js";
 import { Stock } from "../site/domain/stock.js";
 import { completeStock, gameAt, levels } from "./games.js";
 import { PRECISE, Player } from "./players.js";
@@ -184,8 +185,45 @@ test("the player can aim at another object, which has its own plan", () => {
 
 const goesThroughTheAir = ({ step: { route } }) => route?.stages.some(({ isAFlight }) => isAFlight);
 
-test("Igor takes off long before the fireball: the letters after the lamp are only three", () => {
-  const LETTERS_BEFORE_A_TAKEOFF = 3;
+const whoFollowsTheDice = (wantedObject) =>
+  new Player(gameAt(2).beforeTheEntry, { ...PRECISE, livesToLose: 6, wantedObject }).obeysUntil(({ situation, step }) => situation.phase === "following" && ["plan", "kill", "die"].includes(step.kind));
+
+test("in the advanced mode, the player shows as many letters as they want, then goes on", () => {
+  const MANY = 6;
+  const player = whoFollowsTheDice(games[0].object.id);
+  const { kind } = player.step;
+  assert.ok(player.step.canWatchLetters);
+  player.tells({ type: "moreLetters" });
+  for (let letters = 0; letters < MANY; letters++) {
+    assert.deepEqual([player.step.kind, player.step.isOptional], ["letter", true]);
+    player.obeys();
+  }
+  player.tells({ type: "enoughLetters" });
+  assert.deepEqual([player.step.kind, player.situation.state], [kind, player.state]);
+});
+
+test("the letters that fell before the player wanted to show more do not lose the dice", () => {
+  const player = whoFollowsTheDice(games[0].object.id);
+  player.state = advanceBy(player.state, ROLLS_OF_A_FALL);
+  player.tells({ type: "moreLetters" }).obeys().obeys().obeys();
+  assert.equal(player.situation.state, player.state);
+});
+
+test("nobody can show more letters once the level is clear, nor in the simple mode", () => {
+  const inTheSimpleMode = whoFollowsTheDice(null);
+  assert.ok(!inTheSimpleMode.step.canWatchLetters);
+  const player = whoFollowsTheDice(games[0].object.id).tells({ type: "moreLetters" });
+  player.tells(...Array(player.situation.enemies).fill({ type: "death" }));
+  assert.notEqual(player.step.kind, "letter");
+});
+
+test("an object that gets out of reach leaves the choice of the others", () => {
+  const { step } = games.map(({ object, index }) => hunterOf(object, index, { livesToLose: 0 })).find((hunter) => !hunter.step.route);
+  assert.deepEqual(step.groups.map(({ name }) => name), ["sixes", "effects", "points"]);
+});
+
+test("Igor takes off long before the fireball: a fourth letter after the lamp only comes when the dice are in doubt", () => {
+  const LETTERS_BEFORE_A_TAKEOFF = 4;
   const letters = [];
   for (const flyer of games.map(({ object, index }) => hunterOf(object, index)).filter(goesThroughTheAir)) {
     flyer.obeys().obeysUntil((player) => player.step.kind === "fly" || isAStop(player));

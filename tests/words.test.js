@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { COSTS } from "../site/domain/costs.js";
 import catalogue from "../site/domain/catalogue.js";
-import { SURPRISES, distanceInWords, effortInWords, fightInWords, letterOnTheBubble, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, whenToKill, whereALetterLands, whichLetter } from "../site/page/words.js";
+import { SURPRISES, distanceInWords, effortInWords, fightInWords, letterOnTheBubble, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, seedInWords, whenToKill, whereALetterLands, whichLetter } from "../site/page/words.js";
 
 test("an order is short and says how many", () => {
   assert.equal(orderToKill(1), "Tue l'ennemi");
@@ -77,4 +77,14 @@ test("the order to kill says when", () => {
   assert.equal(whenToKill({ isHurried: true }, "Tue l'ennemi"), "Vite : tue l'ennemi");
   assert.equal(whenToKill({ isAfterTheStars: true }, "Tue l'ennemi"), "Attends la deuxième lettre, puis tue l'ennemi");
   assert.equal(whenToKill({}, "Tue l'ennemi"), "Tue l'ennemi");
+});
+
+test("the player always knows how close the tool is to the dice", () => {
+  const following = { phase: "following", isSure: true, isCounted: true, certainty: 0.999 };
+  assert.equal(seedInWords({ phase: "searching" }), "Seed inconnue, je me repère grâce à tes réponses");
+  assert.equal(seedInWords(following), "Seed trouvée, sûr à 99\u00a0%");
+  assert.equal(seedInWords({ ...following, isSure: false, certainty: 0.42 }), "Seed presque trouvée, sûr à 42\u00a0%");
+  assert.equal(seedInWords({ ...following, isSure: false, certainty: 0.01 }), "Encore 100 seeds possibles");
+  assert.equal(seedInWords({ ...following, isCounted: false }), "Seed trouvée, à recaler");
+  assert.equal(seedInWords({ phase: "lost" }), "Seed perdue, je la cherche au prochain niveau");
 });

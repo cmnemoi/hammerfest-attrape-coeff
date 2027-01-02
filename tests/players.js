@@ -104,7 +104,7 @@ export class Player {
       effect: () => this.sees({ effect: this.drawn.effect }),
       letterName: () => this.sees({ letter: this.drawn.letter }),
       points: () => this.sees({ points: this.drawn.points }),
-      letter: () => this.seesTheLetter(step.number, { isTheNext: step.isAfterAFight }),
+      letter: () => this.seesTheLetter(step.number, { isTheNext: step.isAfterAFight || step.isOptional }),
       kill: () => this.fights(step),
       dieToLoseTheBlueBombs: () => this.rolls("deathWithTheFireball").tells(...afterTheBlueBombs({ bombs: 0 })),
       die: () => this.diesAfter(step.bombs),

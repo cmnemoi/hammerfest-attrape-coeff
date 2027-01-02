@@ -6,7 +6,7 @@ import { nameOf } from "./objects.js";
 import { pictureOf } from "./pictures.js";
 import { loadEveryPose, poseIgor } from "./scenery.js";
 import { startCard } from "./start_card.js";
-import { CATALOGUE, SURPRISES } from "./words.js";
+import { CATALOGUE, SURPRISES, seedInWords } from "./words.js";
 
 /** Before, a surprise spoils the search: the player can only start again. */
 const STEPS_WITH_SURPRISES = ["kill", "leave"];
@@ -91,23 +91,20 @@ function isBeingTyped() {
   return [...element("card").querySelectorAll("input, .stepper")].some((field) => field.offsetParent !== null);
 }
 
-function progressOf({ kind, route }, { level, isSure, phase }, progress) {
+function progressOf({ kind, route }, situation, progress) {
   if (kind === "start") return [];
-  const parts = [make("strong", { textContent: `Niveau ${level}` })];
+  const parts = [make("strong", { textContent: `Niveau ${situation.level}` })];
   if (progress !== null) {
-    parts.push("Je calcule, continue", make("progress", { id: "search-progress", max: 1, value: progress }));
+    parts.push("Je cherche la seed, continue", make("progress", { id: "search-progress", max: 1, value: progress }));
   } else if (["promise", "won", "over"].includes(kind)) {
     return parts;
-  } else if (phase === "lost") {
-    parts.push("Je me recale au prochain niveau");
-  } else if (!isSure) {
-    parts.push("Je me repère grâce à tes réponses");
-  } else if (route) {
+  } else {
+    parts.push(make("span", { textContent: seedInWords(situation) }));
+  }
+  if (situation.isSure && route) {
     const aim = make("span", { className: "aim" });
     aim.append(make("span", { className: "label", textContent: "Objectif :" }), pictureOf(route.object, SMALL), `${nameOf(route.object)}, niveau ${route.stages.at(-1).level + 1}`);
     parts.push(aim);
-  } else if (["letter", "kill", "die", "leave"].includes(kind)) {
-    parts.push("On cherche un objet à portée");
   }
   return parts;
 }

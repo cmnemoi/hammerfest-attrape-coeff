@@ -31,7 +31,7 @@ export function letterOnTheBubble(name) {
 }
 
 /** The player counts the letters: nobody has a stopwatch in their head. After a death, the count starts again. */
-const RANKS = ["première", "deuxième", "troisième"];
+const RANKS = ["première", "deuxième", "troisième", "quatrième", "cinquième", "sixième"];
 
 function rankOf(number, lastDeath) {
   return number - lastDeath.falls - 1;
@@ -44,6 +44,24 @@ export function whereALetterLands(number, lastDeath) {
 export function whichLetter(number, lastDeath) {
   const rank = rankOf(number, lastDeath);
   return rank === 0 ? "" : `Laisse la ${RANKS[rank - 1]} disparaître. Celle qui apparaît ensuite est la ${RANKS[rank]}, même si c'est la même lettre.`;
+}
+
+/** Below, a number of seeds says more than a percentage. */
+const ALMOST_FOUND = 0.25;
+
+/** How far the tool is from the dice. The players call their state the seed. */
+export function seedInWords({ phase, isSure, isCounted, certainty }) {
+  if (phase === "lost") return "Seed perdue, je la cherche au prochain niveau";
+  if (phase === "searching") return "Seed inconnue, je me repère grâce à tes réponses";
+  if (phase === "following" && !isCounted) return "Seed trouvée, à recaler";
+  if (certainty < ALMOST_FOUND) return `Encore ${Math.round(1 / certainty).toLocaleString("fr-FR")} seeds possibles`;
+  return `${isSure ? "Seed trouvée" : "Seed presque trouvée"}, sûr à ${certaintyInWords(certainty)}`;
+}
+
+/** Nobody is ever completely sure. */
+export function certaintyInWords(certainty) {
+  const MOST = 99;
+  return `${Math.max(1, Math.min(MOST, Math.round(certainty * 100)))}\u00a0%`;
 }
 
 export function countOfBombs(count) {

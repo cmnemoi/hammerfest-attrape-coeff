@@ -11,6 +11,10 @@ const MOST_LETTERS = 3;
 const MOST_LETTERS_OF_THE_LAST_LEVEL = 5;
 /** Then the enemies still have to die, and Igor to climb, before the fireball. */
 const LETTERS_BEFORE_A_TAKEOFF = 3;
+/** In simulated games, most of the flights that missed their object took off with more doubt than that. */
+const CERTAINTY_FOR_A_FLIGHT = 0.6;
+/** Where the player has the time to show more letters. */
+const STEPS_WITH_MORE_LETTERS = ["plan", "kill", "die"];
 /** One more letter makes the right state about 20 times more likely than the others. */
 const LEAST_CERTAINTY_FOR_A_LETTER = 0.05;
 
@@ -26,11 +30,26 @@ const LEAST_CERTAINTY_FOR_A_LETTER = 0.05;
  * - `leave` after some `bombs`, to follow the `route`, if there is one
  * - `promise`: the `object` must appear now. Then `won`
  * - when `game.wantedObject` is the number of the only object that the player wants: `plan` tells the whole `route` to this
- *   `object`, or how many `rolls` away it is without any. `choose` another one of the `groups`. `take` the black lamp. `fly`
+ *   `object`, or how many `rolls` away it is without any, with the `groups` of the others. `choose` another one of the `groups`. `take` the black lamp. `fly`
  *   above the screen until some `bombs` exploded, then let the fireball kill Igor
+ * - with such an object, `canWatchLetters` when the player can show more letters than the tool needs. Each one is a `letter`
+ *   that `isOptional`
  * - `wait` for the search, or `over` when no object can appear any more
  */
 export function nextStep(situation, game) {
+  const step = neededStep(situation, game);
+  const canWatchLetters = STEPS_WITH_MORE_LETTERS.includes(step.kind) && canFollowLetters(situation, game);
+  if (!canWatchLetters) return step;
+  return situation.isWatchingLetters ? { kind: "letter", number: situation.falls.length + 1, isOptional: true, route: null } : { ...step, canWatchLetters };
+}
+
+/** The letters stop with the last enemy. During a search, they count as soon as it ends. */
+function canFollowLetters(situation, { wantedObject }) {
+  const { enemies, falls, phase } = situation;
+  return Boolean(wantedObject) && enemies > 0 && falls.length >= LETTERS_OF_A_LEVEL && (phase === "following" || isSearching(situation));
+}
+
+function neededStep(situation, game) {
   const { stock, wanted, asksForPlaces } = game;
   const { level, enemies } = situation;
   if (situation.promise === "kept") return { kind: "won" };
@@ -172,7 +191,8 @@ function flightDespiteTheDoubt(situation, game) {
 
 function planToShow(route, situation, game) {
   const object = wantedNow(situation, game);
-  return { kind: "plan", object, route, rolls: route ? null : rollsUntil(object, situation, game), isLost: situation.hasAgreed };
+  if (route) return { kind: "plan", object, route, rolls: null };
+  return { kind: "plan", object, route, rolls: rollsUntil(object, situation, game), isLost: situation.hasAgreed, groups: groupsOfOffers(situation, game) };
 }
 
 function wantedNow({ target }, { wantedObject }) {
@@ -196,11 +216,16 @@ function canHurry({ phase, isLate, isUnverified }) {
 
 function nextQuestion(situation, asksForPlaces, route) {
   if (situation.phase === "lost") return null;
-  if (isAboutToFly(situation, route)) return questionAboutTheLettersUntil(LETTERS_BEFORE_A_TAKEOFF, situation.falls);
+  if (isAboutToFly(situation, route)) return questionBeforeATakeoff(situation);
   if (isBlind(situation) && !asksForPlaces) return questionWithoutPlaces(situation);
   const hasWhatTheSearchNeeds = situation.request?.level === situation.level;
   if (hasWhatTheSearchNeeds) return null;
   return isBlind(situation) ? questionOfASearch(situation) : questionToConfirm(situation);
+}
+
+function questionBeforeATakeoff({ falls, certainty }) {
+  const isInDoubt = falls.length >= LETTERS_BEFORE_A_TAKEOFF && certainty < CERTAINTY_FOR_A_FLIGHT;
+  return questionAboutTheLettersUntil(LETTERS_BEFORE_A_TAKEOFF + (isInDoubt ? 1 : 0), falls);
 }
 
 function isAboutToFly({ isSure }, route) {

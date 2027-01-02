@@ -59,6 +59,8 @@ const BOREDOM_BETWEEN_LETTERS = Chances.among([[0, 9], [1, 1]]);
  * `uncountedFight` before the `death` of an enemy when the player counted nothing. `blueBombs` when Igor went through the
  * ray of level 6: his bombs do not roll the dice any more, until he dies.
  *
+ * `moreLetters` when the player wants to show as many letters as they can, until `enoughLetters`.
+ *
  * `doubleKill` when one bomb killed two enemies: the next level then has two different letters, and other draws.
  *
  * `game.findings` has the chances that the searches found, by the key of their request. `game.asksForPlaces` when the
@@ -116,6 +118,7 @@ function startAt(level, { levels }) {
     /** How many letters had fallen when an enemy died without any count. */
     lettersUntilTheUncountedFight: 0,
     hasBlueBombs: false,
+    isWatchingLetters: false,
     /** What had rolled the dice when Igor died. Null once a letter fell after that. */
     rolledBeforeTheDeath: null,
     /** What we saw in the level before, and what rolled the dice there. */
@@ -178,6 +181,8 @@ const CHANGES = {
   deathWithTheFireball: (situation, _event, game) => afterADeath(situation, game),
   aboutBombs: (situation, { count }, game) => afterAboutSomeBombs(situation, count, game),
   uncountedFight: (situation, { type }, game) => afterAnUncountedFight(afterRolls(situation, type, game)),
+  moreLetters: (situation, { type }, game) => ({ ...afterRolls(situation, type, game), isWatchingLetters: true }),
+  enoughLetters: (situation) => ({ ...situation, isWatchingLetters: false }),
   blueBombs: (situation) => ({ ...situation, hasBlueBombs: true }),
   clearedEarly: (situation, { type }, game) => ({ ...afterRolls(situation, type, game), enemies: 0 }),
 };
@@ -256,11 +261,11 @@ function followed(seen, cell, level) {
   const situation = { ...seen, rolledBeforeTheDeath: null };
   if (cell === null) return located({ ...situation, rolled: situation.rolled.plus(Chances.certain(ROLLS_OF_A_FALL)) });
   const slips = situation.rolled === NO_ROLL ? BOREDOM_BETWEEN_LETTERS : SLIPS;
-  const fallen = { until: situation.rolled.plus(slips), since: NO_ROLL, chance: 1 };
+  const fallen = { until: fewestFirst(situation.rolled.plus(slips)), since: NO_ROLL, chance: 1 };
   const stories = seen.rolledBeforeTheDeath
     ? [
         { ...fallen, chance: 1 - CHANCE_OF_AN_OLD_LETTER },
-        { until: seen.rolledBeforeTheDeath.plus(slips), since: COSTS.deathWithTheFireball.chances, chance: CHANCE_OF_AN_OLD_LETTER },
+        { until: fewestFirst(seen.rolledBeforeTheDeath.plus(slips)), since: fewestFirst(COSTS.deathWithTheFireball.chances), chance: CHANCE_OF_AN_OLD_LETTER },
       ]
     : [fallen];
   const chanceOfTheClick = (landing) => chanceOfARoughClick(cell, level, landing);
@@ -279,6 +284,10 @@ function* whereTheLetterLeads({ dice, rolled }, stories, chanceOfTheClick) {
   }
 }
 
+function fewestFirst(rolls) {
+  return [...rolls].sort(([one], [other]) => one - other);
+}
+
 function* statesAround(state) {
   let reached = advanceBy(state, -FARTHEST_AROUND);
   for (let count = 0; count < ROLLS_AROUND; count++) {
@@ -289,17 +298,27 @@ function* statesAround(state) {
 
 /** What rolled the dice until a letter fell, and since then. */
 function* whereTheDiceCanBe(start, { until, since, chance }, chanceOfTheClick) {
-  for (const [rolls, chanceOfTheRolls] of until) {
-    const falling = advanceBy(start, rolls);
+  for (const [falling, chanceOfTheRolls] of statesAfter(start, until)) {
     const weight = chance * chanceOfTheRolls * chanceOfTheClick(falling);
-    for (const [more, chanceOfMore] of since) yield [advanceBy(falling, ROLLS_OF_A_FALL + more), weight * chanceOfMore];
+    for (const [next, chanceOfMore] of statesAfter(advanceBy(falling, ROLLS_OF_A_FALL), since)) yield [next, weight * chanceOfMore];
+  }
+}
+
+/** The `rolls` go from the fewest to the most: each state is then close to the one before, and quick to reach. */
+function* statesAfter(start, rolls) {
+  let state = start;
+  let rolled = 0;
+  for (const [count, chance] of rolls) {
+    state = advanceBy(state, count - rolled);
+    rolled = count;
+    yield [state, chance];
   }
 }
 
 function throughTheStars(situation, level) {
   const [firstCell, nextCell] = situation.falls;
-  const statesAfter = situation.effectObject === "taken" ? statesAfterTheEffectIsTaken : statesAfterTheStars;
-  const dice = chancesAfter(situation.arrivals).then((state) => statesAfter(state, firstCell, level));
+  const throughThem = situation.effectObject === "taken" ? statesAfterTheEffectIsTaken : statesAfterTheStars;
+  const dice = chancesAfter(situation.arrivals).then((state) => throughThem(state, firstCell, level));
   return followed({ ...situation, dice, expected: null }, nextCell, level);
 }
 
@@ -358,7 +377,7 @@ function withTheLikeliestDepartures(situation) {
 }
 
 function arrivalsThatFit({ level, departures, rollsToArrive, sighting }, { levels, stock }) {
-  const rolls = [...rollsToArrive].sort(([one], [other]) => one - other);
+  const rolls = fewestFirst(rollsToArrive);
   const seemsRight = glanceAt(sighting, stock);
   const arrivals = new Map();
   const arriveFrom = (beforeTheEntry, chance) => {
@@ -369,13 +388,7 @@ function arrivalsThatFit({ level, departures, rollsToArrive, sighting }, { level
     arrivals.set(dice.state, { state: dice.state, drawn, chance: chance + (arrivals.get(dice.state)?.chance ?? 0) });
   };
   for (const [departure, chanceOfTheDeparture] of departures) {
-    let state = departure;
-    let rolled = 0;
-    for (const [count, chance] of rolls) {
-      state = advanceBy(state, count - rolled);
-      rolled = count;
-      arriveFrom(state, chanceOfTheDeparture * chance);
-    }
+    for (const [state, chance] of statesAfter(departure, rolls)) arriveFrom(state, chanceOfTheDeparture * chance);
   }
   const hasAClue = Object.values(sighting).some((clue) => clue !== null);
   if (hasAClue) for (const state of statesAround(departures.likeliest)) arriveFrom(state, CHANCE_TO_BE_AROUND / ROLLS_AROUND);
