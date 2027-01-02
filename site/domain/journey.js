@@ -1,5 +1,5 @@
 import { Chances } from "./chances.js";
-import { chanceOfARoughClick } from "./clicks.js";
+import { chanceOfACarefulClick, chanceOfARoughClick } from "./clicks.js";
 import { BLACK_LAMP, COSTS, SECONDS_TO_KILL, SLIPS, aboutBombs, secondsPerBomb } from "./costs.js";
 import { countedInTheAir } from "./flight.js";
 import { Dice, advance, advanceBy } from "./dice.js";
@@ -119,6 +119,7 @@ function startAt(level, { levels }) {
     lettersUntilTheUncountedFight: 0,
     hasBlueBombs: false,
     isWatchingLetters: false,
+    hasEnoughLetters: false,
     /** What had rolled the dice when Igor died. Null once a letter fell after that. */
     rolledBeforeTheDeath: null,
     /** What we saw in the level before, and what rolled the dice there. */
@@ -129,6 +130,8 @@ function startAt(level, { levels }) {
 
 const nothingKnown = {
   phase: "searching",
+  /** In this level: many other states can still look as good as the right one. */
+  isJustFound: false,
   /** What the tool looks for. The player can go on meanwhile. */
   request: null,
   dice: null,
@@ -154,7 +157,7 @@ function searched(situation, { stock, missingQuests, findings, asksForPlaces }) 
   const found = findings?.get(keyOf(request));
   if (!found) return { ...situation, request };
   if (found.isImpossible) return { ...situation, phase: "lost" };
-  return asksForPlaces ? following({ ...situation, rolled: NO_ROLL }, found) : locatedAtTheEntry(situation, found);
+  return asksForPlaces ? following({ ...situation, rolled: NO_ROLL, isJustFound: true }, found) : locatedAtTheEntry(situation, found);
 }
 
 function locatedAtTheEntry(situation, found) {
@@ -182,7 +185,7 @@ const CHANGES = {
   aboutBombs: (situation, { count }, game) => afterAboutSomeBombs(situation, count, game),
   uncountedFight: (situation, { type }, game) => afterAnUncountedFight(afterRolls(situation, type, game)),
   moreLetters: (situation, { type }, game) => ({ ...afterRolls(situation, type, game), isWatchingLetters: true }),
-  enoughLetters: (situation) => ({ ...situation, isWatchingLetters: false }),
+  enoughLetters: (situation) => ({ ...situation, isWatchingLetters: false, hasEnoughLetters: true }),
   blueBombs: (situation) => ({ ...situation, hasBlueBombs: true }),
   clearedEarly: (situation, { type }, game) => ({ ...afterRolls(situation, type, game), enemies: 0 }),
 };
@@ -268,7 +271,8 @@ function followed(seen, cell, level) {
         { until: fewestFirst(seen.rolledBeforeTheDeath.plus(slips)), since: fewestFirst(COSTS.deathWithTheFireball.chances), chance: CHANCE_OF_AN_OLD_LETTER },
       ]
     : [fallen];
-  const chanceOfTheClick = (landing) => chanceOfARoughClick(cell, level, landing);
+  const chanceOf = situation.isJustFound ? chanceOfACarefulClick : chanceOfARoughClick;
+  const chanceOfTheClick = (landing) => chanceOf(cell, level, landing);
   return following({ ...situation, rolled: NO_ROLL }, Chances.among(whereTheLetterLeads(situation, stories, chanceOfTheClick)));
 }
 

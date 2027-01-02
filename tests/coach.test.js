@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { Chances } from "../site/domain/chances.js";
 import { afterAFight, afterALetter } from "../site/domain/coach.js";
 import { COSTS, ROLLS_TO_KILL } from "../site/domain/costs.js";
+import { advanceBy } from "../site/domain/dice.js";
+import { keyOf } from "../site/domain/scan.js";
 import { gameAt } from "./games.js";
 import { BRAVE, CLUMSY, PRECISE, Player } from "./players.js";
 
@@ -34,7 +37,37 @@ test("the enemy waits for the second letter, when the stars are over", () => {
 });
 
 test("a player can choose to show where the first letters land", () => {
-  assert.deepEqual(askedInTheFirst(6, new Player(start(), PRECISE)), ["effect", "letter", "letterName", "points", "letter", "kill"]);
+  assert.deepEqual(askedInTheFirst(6, new Player(start(), PRECISE)), ["effect", "letter", "letterName", "points", "letter", "letter"]);
+});
+
+test("the letters go on during the search, until the fireball comes or the player has enough of them", () => {
+  const MOST_LETTERS = 6;
+  const player = new Player(start(), PRECISE).obeysUntil(({ step }) => step.isOptional);
+  assert.equal(player.step.number, 3);
+  assert.equal(player.tells({ type: "enoughLetters" }).step.kind, "kill");
+  const patient = new Player(start(), PRECISE);
+  while (patient.step.kind !== "kill") patient.obeys();
+  assert.equal(patient.situation.falls.length, MOST_LETTERS);
+});
+
+test("when the search finds many states, the letters go on until one of them is left", () => {
+  const STRANGERS = 2000;
+  const player = new Player(start(), PRECISE);
+  while (!player.situation.request) player.obeys();
+  const strangers = Array.from({ length: STRANGERS }, (_, index) => [advanceBy(start(), (index + 2) * 10_007), 1]);
+  player.game.findings.set(keyOf(player.situation.request), Chances.among([[player.state, 1], ...strangers]));
+  player.restarts();
+  assert.ok(!player.situation.isSure);
+  while (player.step.kind === "letter") player.obeys();
+  assert.ok(player.situation.isSure);
+  assert.equal(player.situation.state, player.state);
+  assert.ok(player.situation.falls.length > 3);
+});
+
+test("no more letter is needed once the search found the dice", () => {
+  const player = whoKnowsTheDice();
+  assert.ok(player.situation.isSure);
+  assert.equal(player.step.kind, "kill");
 });
 
 test("the tool waits for its search when there is nothing else to ask", () => {
@@ -60,7 +93,7 @@ const fightsOf = (count, isInteresting) =>
   Array.from({ length: count }, (_, index) => new Player((index + 1) * 1_234_567, BRAVE).obeysUntil((player) => (player.step.kind === "kill" && isInteresting(player)) || isOver(player))).filter((player) => player.step.kind === "kill");
 
 test("before the tool knows the dice, it only asks for the bombs and the letters of a fight", () => {
-  const beforeTheSearch = new Player(start(), PRECISE).obeys().obeys().obeys().obeys().obeys();
+  const beforeTheSearch = new Player(start(), PRECISE).obeys().obeys().obeys().obeys().obeys().tells({ type: "enoughLetters" });
   assert.equal(beforeTheSearch.step.counts, "bombs");
 });
 

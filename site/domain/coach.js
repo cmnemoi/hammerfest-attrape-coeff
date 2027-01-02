@@ -11,6 +11,8 @@ const MOST_LETTERS = 3;
 const MOST_LETTERS_OF_THE_LAST_LEVEL = 5;
 /** Then the enemies still have to die, and Igor to climb, before the fireball. */
 const LETTERS_BEFORE_A_TAKEOFF = 3;
+/** With the real search, six letters found the dice in 30 games out of 32, and five in 11. The fireball comes with the sixth one. */
+const MOST_LETTERS_OF_A_SEARCH = 6;
 /** In simulated games, most of the flights that missed their object took off with more doubt than that. */
 const CERTAINTY_FOR_A_FLIGHT = 0.6;
 /** Where the player has the time to show more letters. */
@@ -32,21 +34,21 @@ const LEAST_CERTAINTY_FOR_A_LETTER = 0.05;
  * - when `game.wantedObject` is the number of the only object that the player wants: `plan` tells the whole `route` to this
  *   `object`, or how many `rolls` away it is without any, with the `groups` of the others. `choose` another one of the `groups`. `take` the black lamp. `fly`
  *   above the screen until some `bombs` exploded, then let the fireball kill Igor
- * - with such an object, `canWatchLetters` when the player can show more letters than the tool needs. Each one is a `letter`
- *   that `isOptional`
+ * - `canWatchLetters` when the player can show more letters than the tool needs. Each one is a `letter` that `isOptional`,
+ *   and that `isTheNext` to fall, whatever its number
  * - `wait` for the search, or `over` when no object can appear any more
  */
 export function nextStep(situation, game) {
   const step = neededStep(situation, game);
-  const canWatchLetters = STEPS_WITH_MORE_LETTERS.includes(step.kind) && canFollowLetters(situation, game);
+  const canWatchLetters = STEPS_WITH_MORE_LETTERS.includes(step.kind) && canFollowLetters(situation);
   if (!canWatchLetters) return step;
-  return situation.isWatchingLetters ? { kind: "letter", number: situation.falls.length + 1, isOptional: true, route: null } : { ...step, canWatchLetters };
+  return situation.isWatchingLetters ? { kind: "letter", number: situation.falls.length + 1, isOptional: true, isTheNext: true, route: null } : { ...step, canWatchLetters };
 }
 
 /** The letters stop with the last enemy. During a search, they count as soon as it ends. */
-function canFollowLetters(situation, { wantedObject }) {
+function canFollowLetters(situation) {
   const { enemies, falls, phase } = situation;
-  return Boolean(wantedObject) && enemies > 0 && falls.length >= LETTERS_OF_A_LEVEL && (phase === "following" || isSearching(situation));
+  return enemies > 0 && falls.length >= LETTERS_OF_A_LEVEL && (phase === "following" || isSearching(situation));
 }
 
 function neededStep(situation, game) {
@@ -218,8 +220,9 @@ function nextQuestion(situation, asksForPlaces, route) {
   if (situation.phase === "lost") return null;
   if (isAboutToFly(situation, route)) return questionBeforeATakeoff(situation);
   if (isBlind(situation) && !asksForPlaces) return questionWithoutPlaces(situation);
-  const hasWhatTheSearchNeeds = situation.request?.level === situation.level;
-  if (hasWhatTheSearchNeeds) return null;
+  const isSearchingHere = situation.request?.level === situation.level;
+  const hasDiedSince = situation.lastDeath.seconds > 0;
+  if (isSearchingHere || (situation.isJustFound && !hasDiedSince)) return questionUntilTheDiceAreFound(situation);
   return isBlind(situation) ? questionOfASearch(situation) : questionToConfirm(situation);
 }
 
@@ -230,6 +233,11 @@ function questionBeforeATakeoff({ falls, certainty }) {
 
 function isAboutToFly({ isSure }, route) {
   return !isSure && route !== null;
+}
+
+/** The letters go on falling during the search, and they leave few of the states that it finds. */
+function questionUntilTheDiceAreFound({ falls, isSure, hasEnoughLetters }) {
+  return isSure || hasEnoughLetters || falls.length >= MOST_LETTERS_OF_A_SEARCH ? null : { kind: "letter", number: falls.length + 1, isOptional: true };
 }
 
 /** The place of a letter only helps once the objects of two levels left few states. */

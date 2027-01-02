@@ -59,6 +59,11 @@ export class Player {
     const { request } = this.situation;
     const range = { from: Math.max(1, this.beforeTheFirstSearch - AROUND), to: this.beforeTheFirstSearch + AROUND };
     this.game.findings.set(keyOf(request), Chances.among(scan(request, range)));
+    return this.restarts();
+  }
+
+  /** From what the searches found until now. */
+  restarts() {
     const { events } = this.journey;
     this.journey = Journey.at(2, this.game);
     return this.tells(...events);
@@ -104,7 +109,7 @@ export class Player {
       effect: () => this.sees({ effect: this.drawn.effect }),
       letterName: () => this.sees({ letter: this.drawn.letter }),
       points: () => this.sees({ points: this.drawn.points }),
-      letter: () => this.seesTheLetter(step.number, { isTheNext: step.isAfterAFight || step.isOptional }),
+      letter: () => this.seesTheLetter(step.number, { isTheNext: step.isAfterAFight || step.isTheNext }),
       kill: () => this.fights(step),
       dieToLoseTheBlueBombs: () => this.rolls("deathWithTheFireball").tells(...afterTheBlueBombs({ bombs: 0 })),
       die: () => this.diesAfter(step.bombs),

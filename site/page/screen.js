@@ -8,8 +8,9 @@ import { loadEveryPose, poseIgor } from "./scenery.js";
 import { startCard } from "./start_card.js";
 import { CATALOGUE, SURPRISES, seedInWords } from "./words.js";
 
-/** Before, a surprise spoils the search: the player can only start again. */
+/** Before the search has its clues, a surprise spoils it: the player can only start again. */
 const STEPS_WITH_SURPRISES = ["kill", "leave"];
+const canHaveSurprises = ({ kind, isOptional }) => STEPS_WITH_SURPRISES.includes(kind) || Boolean(isOptional);
 const STEPS_AT_THE_END = ["won", "over"];
 
 const element = (id) => document.getElementById(id);
@@ -35,7 +36,7 @@ export class Screen {
     element("card").replaceChildren(...this.#cards[step.kind](step, situation, this.#guide));
     poseIgor(element("igor"), step.kind);
     this.#showAroundTheCard(step, situation);
-    element("surprises").hidden = !STEPS_WITH_SURPRISES.includes(step.kind);
+    element("surprises").hidden = !canHaveSurprises(step);
     element("surprises").open = false;
     this.#shownKind = step.kind;
     const heading = element("card").querySelector("h2");

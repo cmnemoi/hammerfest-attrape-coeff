@@ -16,6 +16,7 @@ const LEVEL_OF_THE_TRAP = 3;
 const TRAP = "Ne reste pas là où tu arrives, en haut au milieu : le deuxième objet apparaît dessus et tu le prendrais.";
 /** The stars of the effect object are over when it falls. */
 const LETTER_TO_WAIT_FOR = 2;
+const LETTER_OF_THE_FIREBALL = 6;
 
 const RAY = "Ne traverse pas le rayon bleu, en bas à gauche : après lui, tes bombes sont bleues et ne comptent plus.";
 
@@ -30,19 +31,22 @@ export const CARDS = {
 
   letter: (step, situation, guide) => {
     const { number, isOptional } = step;
-    const isAfterAFight = step.isAfterAFight || isOptional;
-    const { level, enemies, expected, isSure, phase, lastDeath } = situation;
+    const isTheNext = step.isAfterAFight || step.isTheNext;
+    const { level, enemies, expected, isSure, phase, lastDeath, falls } = situation;
+    const areTheStarsOver = falls.length >= LETTER_TO_WAIT_FOR;
     const isTheFirstSinceADeath = lastDeath.seconds > 0 && number === lastDeath.falls + 1;
     const tell = (noted, cell) => guide.answer(noted, ...afterALetter(number, cell, situation));
     return [
-      title(isAfterAFight ? "Où se pose la prochaine lettre ?" : whereALetterLands(number, lastDeath)),
-      hint(`${isAfterAFight ? "Une lettre est déjà là ? Attends qu'elle disparaisse : je veux la suivante." : whichLetter(number, lastDeath)} ${isBlind(situation) && guide.asksForPlaces ? "Clique sur la bonne case, ou juste à côté." : "Clique à peu près au bon endroit, ça suffit."} Bouge en attendant, sans poser de bombe ni prendre d'objet.`),
+      title(isTheNext ? "Où se pose la prochaine lettre ?" : whereALetterLands(number, lastDeath)),
+      hint(`${isTheNext ? "Une lettre est déjà là ? Attends qu'elle disparaisse : je veux la suivante." : whichLetter(number, lastDeath)} ${(isBlind(situation) || situation.isJustFound) && guide.asksForPlaces ? "Clique sur la bonne case, ou juste à côté." : "Clique à peu près au bon endroit, ça suffit."} Bouge en attendant, sans poser de bombe ni prendre d'objet.`),
       ...(isTheFirstSinceADeath ? [warning("Une lettre est déjà là quand Igor revient ? Elle ne compte pas. La première apparaît juste après qu'elle a disparu.")] : []),
       ...(phase === "arrived" && isSure && expected && situation.promise === "open" ? [whatMustAppear(expected, guide)] : []),
+      ...(isOptional ? [hint("Chaque lettre élimine des seeds. Avec six, je trouve presque toujours la bonne.")] : []),
+      ...(isOptional && number - lastDeath.falls >= LETTER_OF_THE_FIREBALL ? [warning("La boule de feu arrive à peu près en même temps. Au début elle est lente : esquive-la.")] : []),
       boardOf(level, guide.levels[level], (cell) => tell("lettre placée", cell)),
-      ...(isOptional ? [main("Ça suffit, je continue", () => guide.answer("assez de lettres", { type: "enoughLetters" }))] : []),
+      ...(isOptional ? [(isTheNext ? main : quiet)("Ça suffit, je continue", () => guide.answer("assez de lettres", { type: "enoughLetters" }))] : []),
       quiet("Je ne l'ai pas vue", () => tell("lettre pas vue", null)),
-      quiet("L'ennemi est déjà mort", () => guide.answer("ennemi mort avant la lettre", ...(phase === "following" ? afterAFight({ deaths: enemies }) : [{ type: "clearedEarly" }]))),
+      quiet("L'ennemi est déjà mort", () => guide.answer("ennemi mort avant la lettre", ...(areTheStarsOver ? afterAFight({ deaths: enemies }) : [{ type: "clearedEarly" }]))),
     ];
   },
 
@@ -239,7 +243,7 @@ function optional(summary, ...parts) {
   return node;
 }
 
-/** Only in the advanced mode: each letter makes the tool surer of the dice, as long as an enemy is alive. */
+/** Each letter makes the tool surer of the dice, as long as an enemy is alive. */
 function moreLetters({ canWatchLetters }, guide) {
   return canWatchLetters ? [quiet("Montrer d'autres lettres", () => guide.answer("encore des lettres", { type: "moreLetters" }))] : [];
 }

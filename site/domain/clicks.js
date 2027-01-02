@@ -14,6 +14,12 @@ export function chanceOfAClick(cell, level, state) {
   return landing === null ? CHANCE_OF_A_MISTAKE : (CHANCES_BY_DISTANCE[distance(cell, landing)] ?? CHANCE_OF_A_MISTAKE);
 }
 
+/** The same when the player was asked for the right cell, and the other states of a search are many: a rough click is rare. */
+export function chanceOfACarefulClick(cell, level, state) {
+  const CHANCE_OF_A_ROUGH_CLICK = 0.05;
+  return chanceOfAClick(cell, level, state) + CHANCE_OF_A_ROUGH_CLICK * chanceOfARoughClick(cell, level, state);
+}
+
 export function isAMistake(chance) {
   return chance <= CHANCE_OF_A_MISTAKE;
 }

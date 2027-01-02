@@ -188,7 +188,7 @@ const goesThroughTheAir = ({ step: { route } }) => route?.stages.some(({ isAFlig
 const whoFollowsTheDice = (wantedObject) =>
   new Player(gameAt(2).beforeTheEntry, { ...PRECISE, livesToLose: 6, wantedObject }).obeysUntil(({ situation, step }) => situation.phase === "following" && ["plan", "kill", "die"].includes(step.kind));
 
-test("in the advanced mode, the player shows as many letters as they want, then goes on", () => {
+test("the player shows as many letters as they want, then goes on", () => {
   const MANY = 6;
   const player = whoFollowsTheDice(games[0].object.id);
   const { kind } = player.step;
@@ -209,9 +209,7 @@ test("the letters that fell before the player wanted to show more do not lose th
   assert.equal(player.situation.state, player.state);
 });
 
-test("nobody can show more letters once the level is clear, nor in the simple mode", () => {
-  const inTheSimpleMode = whoFollowsTheDice(null);
-  assert.ok(!inTheSimpleMode.step.canWatchLetters);
+test("nobody can show more letters once the level is clear", () => {
   const player = whoFollowsTheDice(games[0].object.id).tells({ type: "moreLetters" });
   player.tells(...Array(player.situation.enemies).fill({ type: "death" }));
   assert.notEqual(player.step.kind, "letter");
