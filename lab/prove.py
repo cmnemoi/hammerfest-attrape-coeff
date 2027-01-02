@@ -74,9 +74,10 @@ FRAMES_PER_SECOND = 40
 FRAMES_BEFORE_THE_FIREBALL = 52 * FRAMES_PER_SECOND
 FRAMES_PER_BOMB = 34
 FRAMES_PER_BOMB_WITH_THE_LAMP = 20
-SAFE_PLACES = {3: (340, 175), 6: (340, 155)}
-"""In level 3, the points object appears where Igor arrives, and a door to other levels opens at the left once it is clear. In level 6, Igor throws blue bombs once he has gone through
-the ray, and a blue bomb never rolls the dice."""
+SAFE_PLACES = {3: (340, 175), 5: (80, 115), 6: (340, 155)}
+"""In level 3, the points object appears where Igor arrives, and a door to other levels opens at the left once it is clear.
+In level 5, an enemy can jump down to an Igor who stays low, and fall out of the level. In level 6, Igor throws blue bombs
+once he has gone through the ray, and a blue bomb never rolls the dice."""
 TAKEOFFS = {3: (140, 115), 4: (200, 210), 5: (320, 110), 6: (230, 115)}
 """On a high platform of each level."""
 JUMP = [Hold("U", 2), Hold("", 12)]
@@ -276,9 +277,9 @@ class Robot:
         self._letters_not_told = 0
 
     def _stay_in_a_safe_place(self) -> None:
-        igor = self._now.picture
-        place = SAFE_PLACES.get(igor["level"])
-        if place and abs(igor["igor_x"] - place[0]) > FARTHEST_STEP:
+        place = SAFE_PLACES.get(self._now.picture["level"])
+        igor = _place_of("igor", self._now.picture)
+        if place and igor and math.dist(igor, place) > FARTHEST_STEP:
             self._now = self._game.call(self._now, f"{IGOR}::moveTo", *place)
 
     def _send_the_enemies_away(self) -> None:
