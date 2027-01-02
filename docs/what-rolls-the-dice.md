@@ -44,7 +44,13 @@ With the lamp, Igor can stay in the air: each bomb that he throws there lifts hi
 
 The tool counts on 0.35 seconds for each bomb. It expects about 1 mistake for 100 bombs, and it plans a level after the flight to find the dice again.
 
-Igor takes the lamp at any time among its stars, so nobody knows how many times they rolled the dice. After three letters, several states are still possible, less than 700 rolls apart. The tool does not wait for more: the fireball would come before the flight. It chooses the number of bombs that leads near the object from most of these states. In simulated games, 86 plans with a flight out of 100 then gave the object, and 85 when the player counted 3 % too many or too few bombs.
+Igor takes the lamp at any time among its stars, so nobody knows how many times they rolled the dice. After three letters, several states are still possible, less than 700 rolls apart. The tool does not wait for more: the fireball would come before the flight. It chooses the number of bombs that leads near the object from most of these states. In simulated games, where the player miscounted the bombs of the flight by about 1 %, 88 plans with a flight out of 100 then gave the object.
+
+## When nobody has to count
+
+A letter falls on one place out of the whole level, so it tells where the dice are, even after a fight that nobody counted. But no letter falls once the level is clear: a mistake about the last enemy can only be corrected in the next level. That is too late when the object is there.
+
+Once the tool knows the dice, it asks for an exact count for the last enemy before the object or the black lamp, and in level 6. It asks for none in the other fights. Before it, each fight can roll the dice 1 to 22 times, and 50 more for the death.
 
 ## What a frozen enemy rolls
 
@@ -59,7 +65,7 @@ We let the fireball kill Igor in levels 2 to 6 of the real game, eight times. Ea
 
 ## How fast the fireball is
 
-The fireball comes after 60 seconds with 3 lives, and after 52 with 6. It starts at 2.5 pixels per frame, and gains 0.125 every 4 seconds. Igor walks at 4.3, so it is as fast as he is after 58 seconds. It turns faster and faster too.
+The fireball comes after 60 seconds with 3 lives or fewer, and each other life makes it 5 % faster: after 52 seconds with 6. The game looks at the lives again at each death and at each new level. It starts at 2.5 pixels per frame, and gains 0.125 every 4 seconds. Igor walks at 4.3, so it is as fast as he is after 58 seconds. It turns faster and faster too.
 
 At 30 frames per second, an enemy that dies rolls 110 times instead of 50.
 

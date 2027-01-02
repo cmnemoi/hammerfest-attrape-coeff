@@ -25,11 +25,20 @@ To answer, pause the game with the key P. The pause never rolls the dice.
 1. Keep moving, throw no bomb, and do not take the objects. In level 3, leave the place where Igor arrives: the second object appears there.
 2. Touch the picture of each object, the name of the letter, and the place where each letter lands, to the nearest tile. All the letters of a level have the same name, so one name is enough.
 3. Wait for the second letter, then kill the enemy. The first letter disappears, then another one appears. It is often the same letter again, and it still counts as the second one. Count all your bombs since you entered the level, with those that hit the enemy.
-   If the card asks for it, count each time the frozen enemy rests on a platform, even for an instant before it slides. An enemy that flies straight into the void counts for 0, and so does one that hits a wall or the side of a platform.
 4. Go to level 3 and do the same. The tool then searches among the 2,147,483,647 states of the dice while you play.
 5. When the card asks where a letter lands, click near it. A few tiles away is good enough.
 
 The exact places are hard to read. To tell only the names at level 2, untick "Montrer aussi où tombent les premières lettres" before the game. The tool then finds the dice a little later.
+
+## Kill the enemies
+
+Once the tool knows the dice, most fights need no count at all: kill the enemies and click "C'est fait". The next level tells the tool where the dice are.
+
+Only the last fight before the object needs care:
+
+1. With two enemies, the card says "Tue un seul ennemi, celui du haut". Count nothing. Keep the lowest one alive, because no letter appears without an enemy.
+2. Show where the next letter lands. If a letter is already there, wait for the one after it.
+3. Kill the last enemy, and count your bombs since your last answer. Count also each time the frozen enemy rests on a platform, even for an instant before it slides. An enemy that flies straight into the void counts for 0, and so does one that hits a wall or the side of a platform.
 
 ## Follow the orders
 
@@ -41,7 +50,7 @@ The tool prefers a long series of bombs here to an object in a later level. When
 
 Once level 6 is clear, the tool stops when no object is within reach for level 7. Start a new game then: from level 7, the apples roll the dice at each frame, and nobody can aim any more.
 
-In level 6, do not go through the blue ray at the bottom left. Igor then throws blue bombs, and they never roll the dice.
+In level 6, do not go through the blue ray at the bottom left. Igor then throws blue bombs, and they never roll the dice. If it happened, click "Mes bombes sont devenues bleues": the tool asks you to let the fireball kill Igor, because he gets his white bombs back when he dies.
 
 ## Lose a life to stay longer
 
