@@ -18,6 +18,12 @@ Each number is one game: it chooses the dice. A game takes about a minute, somet
 the tool promised Livre des champignons: it is here
 ```
 
+With `--places`, the robot also shows where each letter of level 2 lands. This is what the page asks by default:
+
+```console
+mise run prove --places 21 22
+```
+
 To check the advanced mode, add `--want` with the number of an object. The numbers are in `site/domain/catalogue.js`. The robot follows the whole plan, with the black lamp and the flight if it needs them:
 
 ```console

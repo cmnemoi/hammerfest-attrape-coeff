@@ -1,9 +1,10 @@
 """Proves that the tool works: a robot plays the real game, tells the tool only what the screen shows, and follows its advice.
 
-python lab/prove.py [--want=OBJECT] GAME... (needs setup, a few minutes per game)
+python lab/prove.py [--places] [--want=OBJECT] GAME... (needs setup, a few minutes per game)
 
 A GAME is any number: it chooses the seed of the dice. With --want, the robot only wants the object with this number, as
-in the advanced mode, and follows the whole plan: it can take the black lamp, then fly above the screen.
+in the advanced mode, and follows the whole plan: it can take the black lamp, then fly above the screen. With --places, it
+shows where each letter of level 2 lands, as in the page when its box is ticked.
 
 The robot kills the enemy of level 2 with real bombs. In the next levels it throws them out of the level at once.
 """
@@ -172,12 +173,18 @@ class Robot:
         }
         self._adviser.tell()
         while (step := self._adviser.answer["step"])["kind"] in ways_to_do and not _is_lost(step):
-            print(f"  level {self._now.picture['level']:.0f}: {_in_words(step)}")
+            print(f"  level {self._now.picture['level']:.0f}: {_in_words(step)}, {self._belief()}", flush=True)
             ways_to_do[step["kind"]](step)
         if step["kind"] != "promise":
             print(f"  {step['kind']}")
             return None
         return self._shows(step["object"])
+
+    def _belief(self) -> str:
+        """Right when the tool and the game have the same dice. During an entry or after a fight, it can be late."""
+        certainty, state = self._adviser.answer["certainty"], self._adviser.answer["state"]
+        is_right = state == self._now.picture["dice"]
+        return f"sure at {certainty:.0%}, {'right' if is_right else 'not right yet'}"
 
     def _agree_to_the_plan(self, step: dict) -> None:
         route = step["route"]
@@ -244,6 +251,9 @@ class Robot:
         if step.get("isAfterAFight"):
             self._letters_not_told = self._letters_fallen() + 1 - step["number"]
         number_in_the_game = step["number"] + self._letters_not_told
+        if step.get("isOptional") and number_in_the_game * FRAMES_BETWEEN_LETTERS > FRAMES_BEFORE_THE_FIREBALL:
+            self._adviser.tell({"type": "enoughLetters"})
+            return
         self._wait_until(number_in_the_game * FRAMES_BETWEEN_LETTERS + FRAMES_TO_LAND)
         letters = letters_shown(self._now.picture)
         self._tell_the_letters_until(step["number"], _cell_of(letters[0]) if letters else None)

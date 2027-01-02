@@ -18,7 +18,8 @@ const FIRST_LEVEL = 2;
 const WANTED = { kinds: ["effects", "points"], rarities: [5, 6] };
 
 const levels = levelsOf(catalogue);
-const game = { levels, stock: Stock.ofEveryQuest(), findings: new Map(), livesToLose: livesAtTheStart([]) };
+/** node advise.js --places: the robot also shows where the first letters land, as in the page when its box is ticked. */
+const game = { levels, stock: Stock.ofEveryQuest(), findings: new Map(), livesToLose: livesAtTheStart([]), asksForPlaces: process.argv.includes("--places") };
 /** node advise.js --want=NUMBER: the robot only wants this object, as in the advanced mode. */
 const WISH = /^--want=(\d+)$/;
 const wish = process.argv.map((word) => WISH.exec(word)).find(Boolean);
