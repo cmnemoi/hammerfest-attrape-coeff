@@ -88,6 +88,7 @@ SHARE_OF_BOMBS_MISCOUNTED_IN_THE_AIR = 0.01
 WALK_OVER_AN_OBJECT = [Hold("L", 8), Hold("R", 8)]
 """Igor only takes an object when he comes in its place."""
 FARTHEST_STEP = 40
+STEPS_AT_ONCE_WHEN_ALONE = 10
 MOST_BOMBS_MISCOUNTED = 3
 """Before a death, when a person loses count."""
 MOST_BOMBS_MISSED = 4
@@ -277,6 +278,9 @@ class Robot:
         self._letters_not_told = 0
 
     def _stay_in_a_safe_place(self) -> None:
+        """A dying Igor must fall out of the screen: the game takes his life there."""
+        if self._now.picture["igor_is_dying"]:
+            return
         place = SAFE_PLACES.get(self._now.picture["level"])
         igor = _place_of("igor", self._now.picture)
         if place and igor and math.dist(igor, place) > FARTHEST_STEP:
@@ -384,7 +388,9 @@ class Robot:
             self._stay_in_a_safe_place()
             self._send_the_enemies_away()
             before = self._now.picture
-            exploded += _count_what_happens([before, *self._play(STEPS_ON_THE_SPOT)])["bomb"]
+            is_alone = before["enemies"] == 0
+            steps = STEPS_ON_THE_SPOT * (STEPS_AT_ONCE_WHEN_ALONE if is_alone else 1)
+            exploded += _count_what_happens([before, *self._play(steps)])["bomb"]
         self._last_death = self._now.picture["frame"]
         self._has_the_lamp = False
         print(f"  Igor died {(self._last_death - self._arrival) / FRAMES_PER_SECOND:.0f} seconds after his entry")
