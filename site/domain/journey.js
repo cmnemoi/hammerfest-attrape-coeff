@@ -2,11 +2,21 @@ import { Chances } from "./chances.js";
 import { chanceOfARoughClick } from "./clicks.js";
 import { BLACK_LAMP, COSTS, SECONDS_TO_KILL, SLIPS, aboutBombs, secondsPerBomb } from "./costs.js";
 import { countedInTheAir } from "./flight.js";
-import { Dice, advanceBy } from "./dice.js";
+import { Dice, advance, advanceBy } from "./dice.js";
 import { agrees, enterLevel, glanceAt } from "./entry.js";
 import { ROLLS_OF_A_FALL } from "./level.js";
 import { keyOf, requestFor, requestThroughTwoLevels } from "./scan.js";
 import { statesAfterTheEffectIsTaken, statesAfterTheStars } from "./stars.js";
+
+/**
+ * How often something happened that the player told wrong or not at all. The dice are then somewhere around the place that
+ * the count gives, with the same chance for each one: a forgotten death is 159 rolls, and the stars of a level are 640.
+ */
+const CHANCE_TO_BE_AROUND = 0.1;
+const FARTHEST_AROUND = 1500;
+const ROLLS_AROUND = 2 * FARTHEST_AROUND + 1;
+/** There, a letter must land close to the click: to keep every other state would make the page slow. */
+const LEAST_CHANCE_OF_A_CLICK_AROUND = 0.05;
 
 /** From there, we act as if the likeliest state was the right one. */
 export const SURE = 0.75;
@@ -253,10 +263,28 @@ function followed(seen, cell, level) {
         { until: seen.rolledBeforeTheDeath.plus(slips), since: COSTS.deathWithTheFireball.chances, chance: CHANCE_OF_AN_OLD_LETTER },
       ]
     : [fallen];
-  const dice = situation.dice.then(function* (state) {
-    for (const story of stories) yield* whereTheDiceCanBe(state, story, (landing) => chanceOfARoughClick(cell, level, landing));
-  });
-  return following({ ...situation, rolled: NO_ROLL }, dice);
+  const chanceOfTheClick = (landing) => chanceOfARoughClick(cell, level, landing);
+  return following({ ...situation, rolled: NO_ROLL }, Chances.among(whereTheLetterLeads(situation, stories, chanceOfTheClick)));
+}
+
+function* whereTheLetterLeads({ dice, rolled }, stories, chanceOfTheClick) {
+  for (const [state, chance] of dice) {
+    for (const story of stories) {
+      for (const [next, chanceOfNext] of whereTheDiceCanBe(state, story, chanceOfTheClick)) yield [next, chance * chanceOfNext];
+    }
+  }
+  for (const falling of statesAround(advanceBy(dice.likeliest, rolled.likeliest))) {
+    const chance = chanceOfTheClick(falling);
+    if (chance >= LEAST_CHANCE_OF_A_CLICK_AROUND) yield [advanceBy(falling, ROLLS_OF_A_FALL), (CHANCE_TO_BE_AROUND / ROLLS_AROUND) * chance];
+  }
+}
+
+function* statesAround(state) {
+  let reached = advanceBy(state, -FARTHEST_AROUND);
+  for (let count = 0; count < ROLLS_AROUND; count++) {
+    yield reached;
+    reached = advance(reached);
+  }
 }
 
 /** What rolled the dice until a letter fell, and since then. */
@@ -332,20 +360,26 @@ function withTheLikeliestDepartures(situation) {
 function arrivalsThatFit({ level, departures, rollsToArrive, sighting }, { levels, stock }) {
   const rolls = [...rollsToArrive].sort(([one], [other]) => one - other);
   const seemsRight = glanceAt(sighting, stock);
-  const arrivals = [];
+  const arrivals = new Map();
+  const arriveFrom = (beforeTheEntry, chance) => {
+    if (!seemsRight(beforeTheEntry)) return;
+    const dice = new Dice(beforeTheEntry);
+    const drawn = enterLevel(dice, levels[level], stock);
+    if (!agrees(sighting, drawn)) return;
+    arrivals.set(dice.state, { state: dice.state, drawn, chance: chance + (arrivals.get(dice.state)?.chance ?? 0) });
+  };
   for (const [departure, chanceOfTheDeparture] of departures) {
     let state = departure;
     let rolled = 0;
     for (const [count, chance] of rolls) {
       state = advanceBy(state, count - rolled);
       rolled = count;
-      if (!seemsRight(state)) continue;
-      const dice = new Dice(state);
-      const drawn = enterLevel(dice, levels[level], stock);
-      if (agrees(sighting, drawn)) arrivals.push({ state: dice.state, drawn, chance: chanceOfTheDeparture * chance });
+      arriveFrom(state, chanceOfTheDeparture * chance);
     }
   }
-  return withoutTheNegligible(arrivals);
+  const hasAClue = Object.values(sighting).some((clue) => clue !== null);
+  if (hasAClue) for (const state of statesAround(departures.likeliest)) arriveFrom(state, CHANCE_TO_BE_AROUND / ROLLS_AROUND);
+  return withoutTheNegligible([...arrivals.values()]);
 }
 
 /** The likeliest first. */

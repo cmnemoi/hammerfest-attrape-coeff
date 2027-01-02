@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { Dice } from "../site/domain/dice.js";
+import { Dice, advanceBy } from "../site/domain/dice.js";
 import { enterLevel } from "../site/domain/entry.js";
 import { Journey } from "../site/domain/journey.js";
 import { completeStock, gameAt, levels } from "./games.js";
@@ -91,6 +91,27 @@ test("a player who lost count is found again in the next level", () => {
   player.leavesAfter(0);
   assert.ok(!player.situation.isSure);
   assert.equal(player.sees(player.drawn).situation.state, player.state);
+});
+
+const FORGOTTEN = [-300, 90, 250, 640, 1100];
+
+test("when what the player sees does not fit the count, the tool looks around before it starts again", () => {
+  for (const forgotten of FORGOTTEN) {
+    const player = whoKnowsTheDice().fights();
+    player.state = advanceBy(player.state, forgotten);
+    player.leavesAfter(0).sees(player.drawn);
+    assert.deepEqual([player.situation.phase, player.situation.state], ["arrived", player.state], `${forgotten} rolls`);
+  }
+});
+
+test("some letters are enough to find the dice again in the same level, far from where the count says", () => {
+  const MOST_LETTERS = 6;
+  for (const forgotten of [90, 159, 300]) {
+    const player = whoKnowsTheDice();
+    player.state = advanceBy(player.state, forgotten);
+    for (let letters = 0; letters < MOST_LETTERS; letters++) player.seesTheLetter();
+    assert.deepEqual([player.situation.state, player.situation.isSure], [player.state, true], `${forgotten} rolls`);
+  }
 });
 
 test("enemies that die before the letters leave the level clear, and the next one finds the dice", () => {
