@@ -13,23 +13,13 @@ The list says how many games can give an object of each group. We simulated them
 
 ## Read the plan
 
-1. [Show what you see at levels 2 and 3](choose-an-object.md#show-what-you-see-at-levels-2-and-3). Nobody can know the plan before: these levels tell where the dice are.
+1. [Show what you see at levels 2 and 3](choose-an-object.md#show-what-you-see-at-levels-2-and-3). Nobody can know the plan before: these levels tell where the dice are. With six letters, the plan often comes in level 2.
 2. Read the plan. It has a line for each level, with the bombs, the deaths, and where the object appears.
 3. Click "C'est parti", and follow the orders. The tool computes the numbers again in each level. "Tout le plan" shows what is left.
 
 If the card says "Impossible dans cette partie", no plan leads to your object before level 7. The card also shows the other objects that you can still reach: touch one to see its plan, or start a new game.
 
-## Show more letters
-
-The line above the card says how sure the tool is of the dice, for instance "Seed presque trouvée, sûr à 42 %". When you have the time, you can make it surer before you kill the last enemy.
-
-1. Click "Montrer d'autres lettres". If a letter is already there, wait for the next one.
-2. Show where each new letter lands, as many times as you want. Look at the line change: first "Encore 100 seeds possibles", then a percentage that goes up.
-3. Click "Ça suffit, je continue".
-
-In the three games that we tried, six letters in level 2 were enough to be more than 90 % sure, so the plan came before level 3.
-
-No letter falls once the last enemy is dead. The simple mode does not have this button.
+You can [show more letters](choose-an-object.md#show-more-letters) to make the plan surer, above all before a flight.
 
 ## Fly above the screen
 

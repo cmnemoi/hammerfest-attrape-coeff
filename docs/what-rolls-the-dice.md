@@ -108,3 +108,15 @@ The first roll is a row among 25, the second a column among 20. The letter then 
 ## The levels where we can count
 
 Only these levels have no other enemy than cherries and oranges: 2, 3, 4, 5, 6, 10, 14, 16, 64 and 75. Levels 14 and 75 also have teleporters, which we did not measure.
+
+## Why six letters in level 2
+
+Two letters and the objects leave 20,000 to 200,000 states of the dice. Each new letter leaves about ten times fewer. We played 32 simulated games with the real search, and with one click out of four beside the letter:
+
+| Letters in level 2 | Games where the tool was sure in level 2 |
+| --- | --- |
+| 2 | 0 out of 32 |
+| 5 | 11 out of 32 |
+| 6 | 30 out of 32 |
+
+With six letters, 22 games out of 32 then gave the precise object that the player had chosen, against 19 with two.

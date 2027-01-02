@@ -24,11 +24,23 @@ To answer, pause the game with the key P. The pause never rolls the dice.
 
 1. Keep moving, throw no bomb, and do not take the objects. In level 3, leave the place where Igor arrives: the second object appears there.
 2. Touch the picture of each object, the name of the letter, and the place where each letter lands, to the nearest tile. All the letters of a level have the same name, so one name is enough.
-3. Wait for the second letter, then kill the enemy. The first letter disappears, then another one appears. It is often the same letter again, and it still counts as the second one. Count all your bombs since you entered the level, with those that hit the enemy.
-4. Go to level 3 and do the same. The tool then searches among the 2,147,483,647 states of the dice while you play.
-5. When the card asks where a letter lands, click near it. A few tiles away is good enough.
+3. Keep the enemy alive, and show each new letter, six at most. A letter disappears, then another one appears. It is often the same letter again, and it still counts as the next one. The tool already searches among the 2,147,483,647 states of the dice, and the line above the card says how many are left.
+4. The fireball comes at about the same time as the sixth letter. It is slow at first: dodge it. If you do not want to wait, click "Ça suffit, je continue".
+5. Kill the enemy. When the card asks for it, count all your bombs since you entered the level, with those that hit the enemy.
+6. In level 3, show the objects and the letters that the card asks for. Two are often enough there.
+7. Later, when the card asks where a letter lands, click near it. A few tiles away is good enough.
 
-The exact places are hard to read. To tell only the names at level 2, untick "Montrer aussi où tombent les premières lettres" before the game. The tool then finds the dice a little later.
+The exact places are hard to read. To tell only the names at level 2, untick "Montrer aussi où tombent les premières lettres" before the game. The tool then finds the dice in level 3.
+
+## Show more letters
+
+The line above the card says how sure the tool is, for instance "Seed presque trouvée, sûr à 42 %". In each level, you can make it surer before you kill the last enemy.
+
+1. Click "Montrer d'autres lettres". If a letter is already there, wait for the next one.
+2. Show where each new letter lands, as many times as you want.
+3. Click "Ça suffit, je continue".
+
+No letter falls once the last enemy is dead.
 
 ## Kill the enemies
 
