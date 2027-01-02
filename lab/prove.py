@@ -74,8 +74,8 @@ FRAMES_PER_SECOND = 40
 FRAMES_BEFORE_THE_FIREBALL = 52 * FRAMES_PER_SECOND
 FRAMES_PER_BOMB = 34
 FRAMES_PER_BOMB_WITH_THE_LAMP = 20
-SAFE_PLACES = {3: (60, 175), 6: (340, 155)}
-"""In level 3, the points object appears where Igor arrives. In level 6, Igor throws blue bombs once he has gone through
+SAFE_PLACES = {3: (340, 175), 6: (340, 155)}
+"""In level 3, the points object appears where Igor arrives, and a door to other levels opens at the left once it is clear. In level 6, Igor throws blue bombs once he has gone through
 the ray, and a blue bomb never rolls the dice."""
 TAKEOFFS = {3: (140, 115), 4: (200, 210), 5: (320, 110), 6: (230, 115)}
 """On a high platform of each level."""
@@ -89,6 +89,8 @@ WALK_OVER_AN_OBJECT = [Hold("L", 8), Hold("R", 8)]
 FARTHEST_STEP = 40
 MOST_BOMBS_MISCOUNTED = 3
 """Before a death, when a person loses count."""
+MOST_BOMBS_MISSED = 4
+"""In a fight that nobody counts."""
 TOO_CLOSE = 90
 """An enemy does not reach Igor before the next look at it."""
 FRAMES_TO_LEAVE = 200
@@ -237,9 +239,15 @@ class Robot:
 
     def _tell_the_next_letter(self, step: dict) -> None:
         """Nobody sees a letter that falls on Igor: he takes it at once."""
-        self._wait_until(step["number"] * FRAMES_BETWEEN_LETTERS + FRAMES_TO_LAND)
+        if step.get("isAfterAFight"):
+            self._letters_not_told = self._letters_fallen() + 1 - step["number"]
+        number_in_the_game = step["number"] + self._letters_not_told
+        self._wait_until(number_in_the_game * FRAMES_BETWEEN_LETTERS + FRAMES_TO_LAND)
         letters = letters_shown(self._now.picture)
         self._tell_the_letters_until(step["number"], _cell_of(letters[0]) if letters else None)
+
+    def _letters_fallen(self) -> int:
+        return int((self._now.picture["frame"] - self._arrival) // FRAMES_BETWEEN_LETTERS)
 
     def _tell_the_letters_until(self, number: int, last_cell: int | None) -> None:
         cells = [None] * (number - self._letters_told - 1) + [last_cell]
@@ -265,6 +273,7 @@ class Robot:
         self._homes = [_place_of(f"enemy{index}", self._now.picture) for index in range(MOST_ENEMIES)]
         self._pictures_here = []
         self._letters_told = 0
+        self._letters_not_told = 0
 
     def _stay_in_a_safe_place(self) -> None:
         igor = self._now.picture
@@ -284,28 +293,41 @@ class Robot:
         if step["isAfterTheStars"]:
             self._wait_until(LAST_LETTER_OF_THE_STARS * FRAMES_BETWEEN_LETTERS + FRAMES_TO_LAND)
             self._tell_the_letters_until(LAST_LETTER_OF_THE_STARS, None)
+        is_counted = step["counts"] != "nothing"
         if self._now.picture["level"] == FIRST_LEVEL:
-            self._kill_with_bombs()
+            self._kill_with_bombs(is_counted=is_counted)
             return
-        while self._now.picture["enemies"]:
+        enemies_to_spare = 1 if step.get("isTheFirst") else 0
+        while self._now.picture["enemies"] > enemies_to_spare:
             self._now = self._game.call(self._now, f"{ENEMY}::moveTo", *OUT_OF_THE_LEVEL)
             self._play(STEPS_ON_THE_SPOT * FRAMES_TO_DIE)
-        self._adviser.tell(*[{"type": "death"}] * step["enemies"])
+            if not is_counted:
+                self._miss_some_bombs()
+        death = [{"type": "death"}] if is_counted else [{"type": "uncountedFight"}, {"type": "death"}]
+        self._adviser.tell(*death * step["enemies"])
+        self._letters_told += 0 if is_counted else step["enemies"]
 
-    def _kill_with_bombs(self) -> None:
+    def _miss_some_bombs(self) -> None:
+        """The tool must find the dice again without knowing how many."""
+        self._explode(self._chance.randint(1, MOST_BOMBS_MISSED))
+
+    def _kill_with_bombs(self, *, is_counted: bool) -> None:
         """Tries the keys of the other games, then random ones, and counts what a player would count."""
         attempts = list(self._keys_that_killed)
-        while not any(map(self._kills, attempts)):
+        while not any(self._kills(keys, is_counted=is_counted) for keys in attempts):
             attempts = self._new_keys_that_kill()
 
-    def _kills(self, keys: Keys) -> bool:
+    def _kills(self, keys: Keys, *, is_counted: bool) -> bool:
         played = self._game.play(self._now, keys)
         if not self._is_a_clean_kill(played):
             self._game.forget(played.end)
             return False
         if keys not in self._keys_that_killed:
             self._keys_that_killed.append(keys)
-        self._tell_what_happened([self._now.picture, *played.pictures])
+        if is_counted:
+            self._tell_what_happened([self._now.picture, *played.pictures])
+        else:
+            self._adviser.tell({"type": "uncountedFight"}, {"type": "death"})
         self._now = played.end
         return True
 
@@ -350,6 +372,7 @@ class Robot:
         told = max(0, exploded + self._chance.randint(-MOST_BOMBS_MISCOUNTED, MOST_BOMBS_MISCOUNTED))
         print(f"  {exploded} bombs exploded, and the robot tells {told}")
         self._adviser.tell({"type": "aboutBombs", "count": told}, {"type": "deathWithTheFireball"})
+        self._letters_not_told = 0
         if self._adviser.answer["step"]["kind"] == "letter":
             self._letters_told = self._adviser.answer["step"]["number"] - 1
 
