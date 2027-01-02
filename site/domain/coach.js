@@ -57,7 +57,7 @@ function neededStep(situation, game) {
   if (situation.promise === "kept") return { kind: "won" };
   const object = isBlind(situation) ? null : promisedBy(situation, game);
   if (object) return { kind: "promise", object };
-  if (level > LAST_LEVEL) return { kind: "over" };
+  if (level > LAST_LEVEL) return questionAboutAMiss(situation) ?? { kind: "over" };
   if (game.wantedObject && mustTakeTheLamp(situation)) return { kind: "take", object: stock.effects.candidates.find(({ id }) => id === BLACK_LAMP) };
 
   const route = situation.isSure || isOnlyUncounted(situation) ? routeToFollow(situation, game) : flightDespiteTheDoubt(situation, game);
@@ -244,6 +244,13 @@ function questionUntilTheDiceAreFound({ falls, isSure, hasEnoughLetters }) {
 function questionWithoutPlaces({ level, falls, asked, sighting, request }) {
   if (request !== null) return request.level === level ? questionAboutTheLettersUntil(LETTERS_OF_A_LEVEL, falls) : null;
   return asked.includes("effect") && sighting.effect === null ? null : questionAboutTheEntry(asked);
+}
+
+/** The game is over, but the player can know why: what came instead tells where the dice were. */
+function questionAboutAMiss({ phase, promise, slip, asked }) {
+  if (phase !== "arrived" || promise !== "broken" || slip !== null) return null;
+  if (!asked.includes("effect")) return { kind: "effect" };
+  return asked.includes("points") ? null : { kind: "points" };
 }
 
 function questionAboutTheEntry(asked) {

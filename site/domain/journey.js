@@ -82,7 +82,8 @@ export class Journey {
   with(event) {
     const events = [...this.events, event];
     const situation = searched(after(this.situation, event, this.#game), this.#game);
-    return new Journey(events, { ...situation, ...carriedThrough(events) }, this.#game);
+    const hasFoundTheSeed = situation.isSure || (this.situation.hasFoundTheSeed && !isBlind(situation));
+    return new Journey(events, { ...situation, ...carriedThrough(events), hasFoundTheSeed }, this.#game);
   }
 }
 
@@ -120,6 +121,12 @@ function startAt(level, { levels }) {
     hasBlueBombs: false,
     isWatchingLetters: false,
     hasEnoughLetters: false,
+    /** The dice were sure once. Since then, only what rolled them can be in doubt. */
+    hasFoundTheSeed: false,
+    /** Where the dice had to be when Igor came, as the player counted. */
+    expectedEntry: null,
+    /** When the promised object did not come: how many more rolls there were than the player told. */
+    slip: null,
     /** What had rolled the dice when Igor died. Null once a letter fell after that. */
     rolledBeforeTheDeath: null,
     /** What we saw in the level before, and what rolled the dice there. */
@@ -338,6 +345,7 @@ function afterADeparture(situation, game) {
       phase: "arrived",
       hasSeenAClue: false,
       departures: phase === "arrived" ? chancesAfter(arrivals) : dice,
+      expectedEntry: situation.state,
       rollsToArrive: rolled.plus(SLIPS),
       isSure: isSure && rolled.certainty >= SURE_OF_A_COUNT,
       isUnverified: phase === "arrived",
@@ -372,7 +380,14 @@ function arrived(situation, game) {
     : arrivalsThatFit(hasAClue ? situation : withTheLikeliestDepartures(situation), game);
   if (arrivals.length === 0) return { ...situation, ...nothingKnown };
   const isSure = hasAClue ? certaintyOf(arrivals) >= SURE : situation.isSure;
-  return located({ ...situation, arrivals, hasSeenAClue: hasAClue, isSure, isUnverified: situation.isUnverified && !(hasAClue && isSure) });
+  const slip = situation.promise === "broken" && hasAClue && isSure ? rollsBetween(situation.expectedEntry, arrivals[0].beforeTheEntry) : null;
+  return located({ ...situation, arrivals, slip, hasSeenAClue: hasAClue, isSure, isUnverified: situation.isUnverified && !(hasAClue && isSure) });
+}
+
+/** Less than 0 when the dice rolled less than we thought. Null when they are too far. */
+function rollsBetween(expected, reached) {
+  const index = [...statesAround(expected)].indexOf(reached);
+  return index < 0 ? null : index - FARTHEST_AROUND;
 }
 
 /** Without a clue, each of them gives many arrivals. */
@@ -389,7 +404,7 @@ function arrivalsThatFit({ level, departures, rollsToArrive, sighting }, { level
     const dice = new Dice(beforeTheEntry);
     const drawn = enterLevel(dice, levels[level], stock);
     if (!agrees(sighting, drawn)) return;
-    arrivals.set(dice.state, { state: dice.state, drawn, chance: chance + (arrivals.get(dice.state)?.chance ?? 0) });
+    arrivals.set(dice.state, { beforeTheEntry, state: dice.state, drawn, chance: chance + (arrivals.get(dice.state)?.chance ?? 0) });
   };
   for (const [departure, chanceOfTheDeparture] of departures) {
     for (const [state, chance] of statesAfter(departure, rolls)) arriveFrom(state, chanceOfTheDeparture * chance);

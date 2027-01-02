@@ -31,7 +31,20 @@ export function stepper(label, drawing, count = 0, most = Infinity) {
   keys.append(less, output, more);
   const counted = typeof drawing === "string" ? drawingOf(drawing, { height: SMALL }) : drawing;
   node.append(counted, make("span", { textContent: label }), keys);
+  node.dataset.counted = typeof drawing === "string" ? drawing : "letter";
   return counter;
+}
+
+/** What the player counted on a card, to type it again on the card that replaces it. */
+export function countsOn(card) {
+  return [...card.querySelectorAll(".stepper")].map((node) => ({ counted: node.dataset.counted, count: Number(node.querySelector("output").textContent) }));
+}
+
+export function countAgain(card, counts) {
+  for (const { counted, count } of counts) {
+    const more = card.querySelector(`.stepper[data-counted="${counted}"] .more`);
+    for (let pressed = 0; more && pressed < count; pressed++) more.click();
+  }
 }
 
 export function make(tag, properties = {}) {

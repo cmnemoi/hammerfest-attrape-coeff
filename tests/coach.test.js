@@ -199,6 +199,31 @@ test("a promise that is kept is won, and a promise that is not needs to know wha
   assert.equal(promised().tells({ type: "denied" }).step.kind, "effect");
 });
 
+for (const slip of [1, -1, 3, 40]) {
+  test(`when the object does not come, what came instead tells the slip of the player (${slip})`, () => {
+    const player = new Player(startOfAPromise, PRECISE).obeysUntil(({ step }) => step.kind === "leave" && step.bombs > 0 && step.route?.stages.length === 1);
+    const { bombs } = player.step;
+    player.state = advanceBy(player.state, slip);
+    player.leavesAfter(bombs).tells({ type: "denied" });
+    while (["effect", "letterName", "points"].includes(player.step.kind)) player.obeys();
+    assert.equal(player.situation.slip, slip);
+    assert.ok(player.situation.hasFoundTheSeed);
+  });
+}
+
+test("the same after the last level, where the game is over", () => {
+  const LEVEL_OF_THE_OBJECT = 7;
+  const isPromisedAtTheEnd = ({ level, step }) => level === LEVEL_OF_THE_OBJECT && step.kind === "promise";
+  let seed = 0;
+  let player;
+  do player = new Player(++seed * 1_234_567, PRECISE).obeysUntil(isOver);
+  while (!isPromisedAtTheEnd(player));
+  player.tells({ type: "denied" });
+  assert.equal(player.step.kind, "effect");
+  assert.equal(player.obeysUntil(({ step }) => step.kind !== "effect" && step.kind !== "points").step.kind, "over");
+  assert.equal(player.situation.slip, 0);
+});
+
 for (const seed of [1, 2, 3, 4, 5, 6]) {
   test(`a clumsy player is never stuck (game ${seed})`, () => {
     const player = new Player(seed * 7_654_321, CLUMSY).obeysUntil(isOver);

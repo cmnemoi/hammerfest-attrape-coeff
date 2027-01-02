@@ -180,7 +180,7 @@ details p { margin-bottom: 12px; }
 
 /* On the night */
 footer { margin-top: 20px; padding-bottom: 150px; color: var(--star); }
-footer button.quiet { margin-left: -16px; color: var(--star); }
+footer button.quiet { margin-left: -16px; text-align: left; color: var(--star); }
 footer button.quiet:hover { color: #fff; }
 footer > p { margin-top: 18px; font-size: 0.9rem; }
 footer ul { display: grid; gap: 10px; padding-left: 1.2em; }

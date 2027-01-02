@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { COSTS } from "../site/domain/costs.js";
 import catalogue from "../site/domain/catalogue.js";
-import { SURPRISES, distanceInWords, effortInWords, fightInWords, letterOnTheBubble, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, seedInWords, whenToKill, whereALetterLands, whichLetter } from "../site/page/words.js";
+import { SURPRISES, distanceInWords, effortInWords, fightInWords, letterOnTheBubble, missInWords, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, seedInWords, whenToKill, whereALetterLands, whichLetter } from "../site/page/words.js";
 
 test("an order is short and says how many", () => {
   assert.equal(orderToKill(1), "Tue l'ennemi");
@@ -82,9 +82,23 @@ test("the order to kill says when", () => {
 test("the player always knows how close the tool is to the dice", () => {
   const following = { phase: "following", isSure: true, isCounted: true, certainty: 0.999 };
   assert.equal(seedInWords({ phase: "searching" }), "Seed inconnue, je me repère grâce à tes réponses");
-  assert.equal(seedInWords(following), "Seed trouvée, sûr à 99\u00a0%");
+  assert.equal(seedInWords({ ...following, hasFoundTheSeed: true }), "Seed trouvée, compte sûr à 99\u00a0%");
   assert.equal(seedInWords({ ...following, isSure: false, certainty: 0.42 }), "Seed presque trouvée, sûr à 42\u00a0%");
   assert.equal(seedInWords({ ...following, isSure: false, certainty: 0.01 }), "Encore 100 seeds possibles");
-  assert.equal(seedInWords({ ...following, isCounted: false }), "Seed trouvée, à recaler");
   assert.equal(seedInWords({ phase: "lost" }), "Seed perdue, je la cherche au prochain niveau");
+});
+
+test("a seed that was found never looks lost when only the count is in doubt", () => {
+  const found = { phase: "following", isCounted: true, hasFoundTheSeed: true };
+  assert.equal(seedInWords({ ...found, isSure: false, certainty: 0.33 }), "Seed trouvée, compte à recaler");
+  assert.equal(seedInWords({ ...found, isSure: true, isCounted: false, certainty: 0.9 }), "Seed trouvée, compte à recaler");
+});
+
+test("a miss tells how far the count was, and what it can be", () => {
+  assert.equal(missInWords(1), "Il y a eu 1 cran de plus que ton compte : une bombe de plus, ou l'ennemi gelé s'est reposé une fois de plus sur une plateforme.");
+  assert.equal(missInWords(-2), "Il y a eu 2 crans de moins que ton compte : des bombes ou des contacts comptés en trop.");
+  assert.match(missInWords(3), /une lettre tombée/);
+  assert.match(missInWords(4), /Tu n'y es pour rien/);
+  assert.match(missInWords(0), /sans le voir/);
+  assert.match(missInWords(null), /pas juste/);
 });

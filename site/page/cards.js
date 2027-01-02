@@ -8,7 +8,7 @@ import { MEDIUM, SMALL, act, hint, list, main, make, quiet, stepper, title, titl
 import { isFirstInItsLevel, nameOf, objectNumbered, objectPicker, prize } from "./objects.js";
 import { bubbleOf, pictureOf } from "./pictures.js";
 import { targetsWithinReach } from "./targets.js";
-import { certaintyInWords, countOfBombs, effortInWords, fightInWords, letterOnTheBubble, orderToDie, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, whenToKill, whereALetterLands, whichLetter } from "./words.js";
+import { certaintyInWords, countOfBombs, effortInWords, fightInWords, letterOnTheBubble, missInWords, orderToDie, orderToFly, orderToKill, orderToLeave, outOfReachInWords, planInWords, whenToKill, whereALetterLands, whichLetter } from "./words.js";
 
 const LAST_LEVEL = 6;
 const LEVEL_OF_THE_RAY = 6;
@@ -41,6 +41,7 @@ export const CARDS = {
       hint(`${isTheNext ? "Une lettre est déjà là ? Attends qu'elle disparaisse : je veux la suivante." : whichLetter(number, lastDeath)} ${(isBlind(situation) || situation.isJustFound) && guide.asksForPlaces ? "Clique sur la bonne case, ou juste à côté." : "Clique à peu près au bon endroit, ça suffit."} Bouge en attendant, sans poser de bombe ni prendre d'objet.`),
       ...(isTheFirstSinceADeath ? [warning("Une lettre est déjà là quand Igor revient ? Elle ne compte pas. La première apparaît juste après qu'elle a disparu.")] : []),
       ...(phase === "arrived" && isSure && expected && situation.promise === "open" ? [whatMustAppear(expected, guide)] : []),
+      ...(phase === "following" && situation.hasFoundTheSeed && !isOptional ? [hint("J'ai toujours la seed. Un combat ou une mort la fait avancer sans que je sache de combien exactement : cette lettre me le dit.")] : []),
       ...(isOptional ? [hint("Chaque lettre élimine des seeds. Avec six, je trouve presque toujours la bonne.")] : []),
       ...(isOptional && number - lastDeath.falls >= LETTER_OF_THE_FIREBALL ? [warning("La boule de feu arrive à peu près en même temps. Au début elle est lente : esquive-la.")] : []),
       boardOf(level, guide.levels[level], (cell) => tell("lettre placée", cell)),
@@ -149,10 +150,10 @@ export const CARDS = {
     ];
   },
 
-  promise: ({ object }, _situation, guide) => [
+  promise: ({ object }, { certainty }, guide) => [
     title("Regarde : ton objet arrive"),
     prize(object),
-    hint(`C'est le ${isFirstInItsLevel(object) ? "premier" : "deuxième"} objet de ce niveau.`),
+    hint(`C'est le ${isFirstInItsLevel(object) ? "premier" : "deuxième"} objet de ce niveau. J'y crois à ${certaintyInWords(certainty)} : une seule bombe mal comptée, et c'est un autre objet qui vient.`),
     main("C'est lui !", () => guide.win(object, `${nameOf(object)} est là`)),
     quiet("Non, c'est un autre objet", () => guide.answer("un autre objet est apparu", { type: "denied" })),
   ],
@@ -167,9 +168,9 @@ export const CARDS = {
 
   wait: () => [title("Je cherche encore"), hint("Reste en pause quelques secondes.")],
 
-  over: (_step, _situation, guide) => [
+  over: (_step, { promise }, guide) => [
     title("C'est raté pour cette partie"),
-    hint("Je ne vois aucun objet à portée, et dès le niveau 7 les pommes font avancer le hasard sans arrêt. Pas la peine de continuer."),
+    hint(promise === "broken" ? "Dès le niveau 7, les pommes font avancer le hasard sans arrêt. Pas la peine de continuer." : "Je ne vois aucun objet à portée, et dès le niveau 7 les pommes font avancer le hasard sans arrêt. Pas la peine de continuer."),
     main("Nouvelle partie", () => guide.startAgain()),
   ],
 };
@@ -195,7 +196,7 @@ function countedFight({ enemies, isHurried, isAfterTheStars, counts, route, canW
     hint(`${isAfterTheStars ? `${whichLetter(LETTER_TO_WAIT_FOR, situation.lastDeath)} ` : ""}${isHurried ? "Finis avant le premier objet si tu peux, puis mets en pause." : "Quand c'est fini, mets en pause et reste dans le niveau."} Compte chaque bombe, celles qui ratent et celles qui touchent.`),
     ...warningOfTheRay(situation.level),
     bombs.node,
-    ...(isTheLastOne ? [landings.node, hint("Parti droit dans le vide : 0. S'il se pose dessus, même un instant avant de glisser, compte 1 à chaque fois. Un choc contre le bord ou un mur ne compte pas.")] : [landingsIfCounted]),
+    ...(isTheLastOne ? [warning(`C'est le seul combat qui doit être compté juste : à un près, c'est un autre objet qui vient.${isHurried ? "" : " Tue juste après une lettre : la suivante ne tombe que 10 secondes plus tard."}`), landings.node, hint("Parti droit dans le vide : 0. S'il se pose dessus, même un instant avant de glisser, compte 1 à chaque fois. Un choc contre le bord ou un mur ne compte pas.")] : [landingsIfCounted]),
     ...(isHurried ? [] : [letters.node]),
     done,
     ...throughTheRay(situation.level, guide, isDone),
@@ -249,9 +250,9 @@ function moreLetters({ canWatchLetters }, guide) {
 }
 
 /** Before the last enemy dies, and no letter falls any more. */
-function warningOfTheDoubt({ canWatchLetters }, { phase, isSure, certainty }) {
+function warningOfTheDoubt({ canWatchLetters }, { phase, isSure, certainty, hasFoundTheSeed }) {
   const isInDoubt = canWatchLetters && phase === "following" && !isSure;
-  return isInDoubt ? [warning(`Je ne suis sûr de la seed qu'à ${certaintyInWords(certainty)}. Si tu as le temps, montre d'autres lettres avant de tuer : il n'y en a plus après.`)] : [];
+  return isInDoubt ? [warning(`Je ne suis sûr ${hasFoundTheSeed ? "du compte" : "de la seed"} qu'à ${certaintyInWords(certainty)}. Si tu as le temps, montre d'autres lettres avant de tuer : il n'y en a plus après.`)] : [];
 }
 
 /** What the bombs can still give when the object of the player is too far. */
@@ -290,6 +291,14 @@ function restOfThePlan(route, guide) {
     quiet("Voir les autres objets à portée", () => guide.answer("on regarde les autres objets", { type: "browsing" })),
   );
   return [rest];
+}
+
+/** The promised object did not come: the player must know what went wrong, and that the game goes on. */
+export function whyItMissed({ kind }, { promise, slip, asked }) {
+  if (promise !== "broken") return [];
+  const isStillUnknown = slip === null && ["effect", "letterName", "points"].includes(kind);
+  if (isStillUnknown && asked.length === 0) return [warning("Ton objet n'est pas venu : le compte n'était pas juste. Dis-moi ce qui est venu à la place, et je te dirai de combien.")];
+  return isStillUnknown ? [] : [warning(missInWords(slip))];
 }
 
 /** A glance at the object is enough to know that the count is right. */

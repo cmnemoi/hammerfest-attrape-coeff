@@ -50,12 +50,31 @@ export function whichLetter(number, lastDeath) {
 const ALMOST_FOUND = 0.25;
 
 /** How far the tool is from the dice. The players call their state the seed. */
-export function seedInWords({ phase, isSure, isCounted, certainty }) {
+export function seedInWords({ phase, isSure, isCounted, certainty, hasFoundTheSeed }) {
   if (phase === "lost") return "Seed perdue, je la cherche au prochain niveau";
   if (phase === "searching") return "Seed inconnue, je me repère grâce à tes réponses";
-  if (phase === "following" && !isCounted) return "Seed trouvée, à recaler";
+  if (hasFoundTheSeed && !(isSure && isCounted)) return "Seed trouvée, compte à recaler";
+  if (hasFoundTheSeed) return `Seed trouvée, compte sûr à ${certaintyInWords(certainty)}`;
   if (certainty < ALMOST_FOUND) return `Encore ${Math.round(1 / certainty).toLocaleString("fr-FR")} seeds possibles`;
-  return `${isSure ? "Seed trouvée" : "Seed presque trouvée"}, sûr à ${certaintyInWords(certainty)}`;
+  return `Seed presque trouvée, sûr à ${certaintyInWords(certainty)}`;
+}
+
+/** Why the promised object did not come, when `slip` is how many more rolls there were than the player told. */
+export function missInWords(slip) {
+  if (slip === null) return "Le compte du niveau d'avant n'était pas juste.";
+  if (slip === 0) return "Le compte était pourtant juste. Tu as peut-être pris ton objet sans le voir.";
+  const rolls = `${Math.abs(slip)} ${Math.abs(slip) === 1 ? "cran" : "crans"} de ${slip > 0 ? "plus" : "moins"} que ton compte`;
+  return `Il y a eu ${rolls} : ${likelyCauseOf(slip)}.`;
+}
+
+function likelyCauseOf(slip) {
+  const ROLLS_OF_A_LETTER = 3;
+  const ROLLS_OF_A_FRAME_OF_SHAKING = 4;
+  if (slip === 1) return "une bombe de plus, ou l'ennemi gelé s'est reposé une fois de plus sur une plateforme";
+  if (slip === -1) return "une bombe ou un contact avec une plateforme compté en trop";
+  if (slip === ROLLS_OF_A_LETTER) return "sans doute une lettre tombée pendant le combat";
+  if (Math.abs(slip) === ROLLS_OF_A_FRAME_OF_SHAKING) return "sans doute l'écran, qui a tremblé une image de trop ou de moins à la mort de l'ennemi. Tu n'y es pour rien";
+  return slip > 0 ? "des bombes, des lettres ou des contacts oubliés" : "des bombes ou des contacts comptés en trop";
 }
 
 /** Nobody is ever completely sure. */
