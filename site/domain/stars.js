@@ -12,6 +12,10 @@ const CHANCE_OF_THE_NEXT_FRAME = 0.5;
 const DOUBT_BEFORE_THE_LETTER = framesOfDoubt(3);
 const DOUBT_AFTER_THE_LETTER = framesOfDoubt(7);
 
+/** About two seconds to reach the object. */
+const USUAL_FRAMES_TO_TAKE = 80;
+const CHANCE_TO_TAKE_LATE = 0.05;
+
 const CHANCES_OF_A_STAR = 4;
 const ROLLS_OF_A_STAR = 4;
 
@@ -32,15 +36,26 @@ export function statesAfterTheStars(afterTheEntry, firstCell, level, { isStrict 
   return weighted;
 }
 
-/** The same when Igor takes the effect object: it stops sparkling, and nobody knows at which frame. */
+/** The same when Igor takes the effect object: it stops sparkling. The tool asks to take it at once, but nobody knows at which frame. */
 export function statesAfterTheEffectIsTaken(afterTheEntry, firstCell, level) {
   const withTheLetter = (state) => [advanceBy(state, ROLLS_OF_A_FALL), chanceOfAClick(firstCell, level, state)];
-  const takenBeforeTheLetter = statesOfEachFrame(afterTheEntry, FRAMES_BEFORE_THE_LETTER).map(withTheLetter);
+  const takenBeforeTheLetter = statesOfEachFrame(afterTheEntry, FRAMES_BEFORE_THE_LETTER).map((state, frame) => {
+    const [afterTheLetter, chanceOfTheLetter] = withTheLetter(state);
+    return [afterTheLetter, chanceOfTheLetter * chanceToTakeAt(frame)];
+  });
   const takenAfterIt = [...whileSparkling(afterTheEntry, FRAMES_BEFORE_THE_LETTER, DOUBT_BEFORE_THE_LETTER)].flatMap(([beforeTheLetter, chance]) => {
     const [afterTheLetter, chanceOfTheLetter] = withTheLetter(beforeTheLetter);
-    return statesOfEachFrame(afterTheLetter, FRAMES_AFTER_THE_LETTER).map((state) => [state, chance * chanceOfTheLetter]);
+    return statesOfEachFrame(afterTheLetter, FRAMES_AFTER_THE_LETTER).map((state, frame) => [
+      state,
+      chance * chanceOfTheLetter * chanceToTakeAt(FRAMES_BEFORE_THE_LETTER + frame),
+    ]);
   });
   return [...takenBeforeTheLetter, ...takenAfterIt];
+}
+
+/** Compared with the first frame. Igor can be far from the object, or busy with an enemy. */
+function chanceToTakeAt(frame) {
+  return Math.exp(-frame / USUAL_FRAMES_TO_TAKE) + CHANCE_TO_TAKE_LATE;
 }
 
 function statesOfEachFrame(start, frames) {

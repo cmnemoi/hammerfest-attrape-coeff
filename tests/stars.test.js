@@ -5,7 +5,7 @@ import { Chances } from "../site/domain/chances.js";
 import { chanceOfAClick } from "../site/domain/clicks.js";
 import { advanceBy } from "../site/domain/dice.js";
 import { ROLLS_OF_A_FALL } from "../site/domain/level.js";
-import { statesAfterTheStars } from "../site/domain/stars.js";
+import { statesAfterTheEffectIsTaken, statesAfterTheStars } from "../site/domain/stars.js";
 import { SILENT_LEVELS, beside, gameAt } from "./games.js";
 
 for (const number of SILENT_LEVELS) {
@@ -29,3 +29,12 @@ function afterTheSecondLetter(game, firstCell) {
   const dice = Chances.among(statesAfterTheStars(game.afterTheEntry, firstCell, game.level)).given((state) => chanceOfAClick(game.falls[1], game.level, state));
   return advanceBy(dice.likeliest, ROLLS_OF_A_FALL);
 }
+
+test("Igor usually takes the effect object soon after it appears", () => {
+  const FRAMES_OF_THE_LETTER = 80;
+  const { afterTheEntry, level } = gameAt(3);
+  const weighted = statesAfterTheEffectIsTaken(afterTheEntry, null, level);
+  const sum = (states) => states.reduce((total, [, chance]) => total + chance, 0);
+  assert.ok(sum(weighted.slice(0, FRAMES_OF_THE_LETTER)) > sum(weighted) / 2);
+  assert.ok(weighted.every(([, chance]) => chance > 0));
+});

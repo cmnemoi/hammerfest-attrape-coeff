@@ -147,9 +147,11 @@ export class Player {
     return levels[this.level].landingFrom(state);
   }
 
-  /** It stops sparkling a second after the first letter. */
+  /** It stops sparkling at once, or up to three seconds later. */
   takesTheEffectObject() {
-    this.framesOfStars.afterIt = 40;
+    const SLOWEST_FRAME = 120;
+    const frame = new Dice(this.state).roll(SLOWEST_FRAME);
+    this.framesOfStars = { beforeALetter: Math.min(frame, FRAMES_BEFORE_A_LETTER), afterIt: Math.max(0, frame - FRAMES_BEFORE_A_LETTER) };
     return this.tells({ type: "effectTaken", object: this.drawn.effect });
   }
 
