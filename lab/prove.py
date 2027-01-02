@@ -1,10 +1,11 @@
 """Proves that the tool works: a robot plays the real game, tells the tool only what the screen shows, and follows its advice.
 
-python lab/prove.py [--places] [--want=OBJECT] GAME... (needs setup, a few minutes per game)
+python lab/prove.py [--places] [--both-at-once] [--want=OBJECT] GAME... (needs setup, a few minutes per game)
 
 A GAME is any number: it chooses the seed of the dice. With --want, the robot only wants the object with this number, as
 in the advanced mode, and follows the whole plan: it can take the black lamp, then fly above the screen. With --places, it
-shows where each letter of level 2 lands, as in the page when its box is ticked.
+shows where each letter of level 2 lands, as in the page when its box is ticked. With --both-at-once, two enemies always die
+as if one bomb had killed them, like those of a player who is not lucky.
 
 The robot kills the enemy of level 2 with real bombs. In the next levels it throws them out of the level at once.
 """
@@ -32,6 +33,7 @@ from record_levels import (
     FRAMES_TO_LAND,
     GAME,
     LETTER,
+    MOST_ENEMIES_KILLED_AT_ONCE,
     STEPS_ON_THE_SPOT,
     TILE,
     WATCHED,
@@ -62,6 +64,7 @@ WATCHED_BY_THE_ROBOT = WATCHED | {
 }
 
 SEED = 20270101
+BOTH_AT_ONCE = "--both-at-once"
 FIRST_LEVEL = 2
 TIME_OF_A_GAME = 1791142419001000
 OUT_OF_THE_LEVEL = (200, 530)
@@ -148,7 +151,10 @@ class Robot:
     _keys_that_killed: ClassVar[list[Keys]] = []
     """The enemy of level 2 moves the same way in many games: what killed it once works again."""
 
-    def __init__(self, game: RealGame, adviser: Adviser, start: Moment, chance: random.Random) -> None:
+    def __init__(
+        self, game: RealGame, adviser: Adviser, start: Moment, chance: random.Random, *, kills_both_at_once: bool
+    ) -> None:
+        self._kills_both_at_once = kills_both_at_once
         self._game = game
         self._adviser = adviser
         self._now = start
@@ -312,6 +318,9 @@ class Robot:
         if self._now.picture["level"] == FIRST_LEVEL:
             self._kill_with_bombs(is_counted=is_counted)
             return
+        if self._kills_both_at_once and self._now.picture["enemies"] == MOST_ENEMIES:
+            self._kill_both_at_once()
+            return
         enemies_to_spare = 1 if step.get("isTheFirst") else 0
         while self._now.picture["enemies"] > enemies_to_spare:
             self._now = self._game.call(self._now, f"{ENEMY}::moveTo", *OUT_OF_THE_LEVEL)
@@ -321,6 +330,14 @@ class Robot:
         death = [{"type": "death"}] if is_counted else [{"type": "uncountedFight"}, {"type": "death"}]
         self._adviser.tell(*death * step["enemies"])
         self._letters_told += 0 if is_counted else step["enemies"]
+
+    def _kill_both_at_once(self) -> None:
+        self._now = self._game.call(self._now, f"{GAME}::statsMan::write", MOST_ENEMIES_KILLED_AT_ONCE, MOST_ENEMIES)
+        for index in range(MOST_ENEMIES):
+            self._now = self._game.call(self._now, f"{ENEMIES}::{index}::moveTo", *OUT_OF_THE_LEVEL)
+        self._play(STEPS_ON_THE_SPOT * FRAMES_TO_DIE)
+        self._miss_some_bombs()
+        self._adviser.tell(*[{"type": "uncountedFight"}, {"type": "death"}] * MOST_ENEMIES, {"type": "doubleKill"})
 
     def _miss_some_bombs(self) -> None:
         """The tool must find the dice again without knowing how many."""
@@ -510,7 +527,9 @@ def prove(number: int, options: list[str]) -> bool | None:
         beginning = game.play(game.beginning, [Hold("", FRAMES_BEFORE_THE_GAME)]).end
         arrival = game.call(beginning, f"{GAME}::goto", FIRST_LEVEL)
         try:
-            return Robot(game, adviser, arrival, random.Random(SEED + number)).follow_the_advice()
+            chance = random.Random(SEED + number)
+            robot = Robot(game, adviser, arrival, chance, kills_both_at_once=BOTH_AT_ONCE in options)
+            return robot.follow_the_advice()
         except TheFireballIsComing:
             print("  the robot cannot dodge the fireball")
             return None

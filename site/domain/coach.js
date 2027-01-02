@@ -92,7 +92,7 @@ function needsAnExactCount({ level }, route) {
   return !next || Boolean(next.takesTheLamp);
 }
 
-/** Nobody can count what happens to the highest enemy. The letters only fall with one alive, and the next one corrects us. */
+/** Nobody can count a fight with two enemies. The letters only fall with one alive, and the next one corrects us. */
 function mustSpareAnEnemy(situation, route) {
   return situation.isSure && situation.enemies > 1 && needsAnExactCount(situation, route);
 }
@@ -126,6 +126,11 @@ export function afterAFight({ bombs = null, landings = null, letters = 0, deaths
     ...times(letters, { type: "fall", cell: null }),
     ...times(deaths, { type: "death" }),
   ];
+}
+
+/** What the player tells when one bomb killed both enemies, often because the frozen one took the other one away. */
+export function afterADoubleKill(fight = {}) {
+  return [...afterAFight({ ...fight, deaths: 2 }), { type: "doubleKill" }];
 }
 
 /** What the player tells when the fireball killed Igor, and the enemies are still alive. The next letter corrects the count. */

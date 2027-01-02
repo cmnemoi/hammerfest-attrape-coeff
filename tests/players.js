@@ -1,6 +1,6 @@
 // A player who follows the orders of the tool, in a game whose dice roll behind their back.
 import { Chances } from "../site/domain/chances.js";
-import { afterADeath, afterAFight, afterAFlight, afterALetter, afterTheBlueBombs, isSearching, nextStep } from "../site/domain/coach.js";
+import { afterADeath, afterADoubleKill, afterAFight, afterAFlight, afterALetter, afterTheBlueBombs, isSearching, nextStep } from "../site/domain/coach.js";
 import { COSTS } from "../site/domain/costs.js";
 import { Dice, advanceBy } from "../site/domain/dice.js";
 import { enterLevel } from "../site/domain/entry.js";
@@ -34,7 +34,8 @@ export class Player {
   #enter(state) {
     this.beforeTheEntry = state;
     const dice = new Dice(state);
-    this.drawn = enterLevel(dice, levels[this.level], completeStock);
+    this.drawn = enterLevel(dice, levels[this.level], completeStock, this.differentLetters);
+    this.differentLetters = 1;
     this.state = dice.state;
     this.stateAfterTheEntry = dice.state;
     this.lettersSeen = 0;
@@ -158,6 +159,14 @@ export class Player {
     const frame = new Dice(this.state).roll(SLOWEST_FRAME);
     this.framesOfStars = { beforeALetter: Math.min(frame, FRAMES_BEFORE_A_LETTER), afterIt: Math.max(0, frame - FRAMES_BEFORE_A_LETTER) };
     return this.tells({ type: "effectTaken", object: this.drawn.effect });
+  }
+
+  /** One frozen enemy takes the other one away: they die close together, and the next level has two different letters. */
+  killsTwoAtOnce({ rollsOfTheDeaths = 74 } = {}) {
+    this.rolls("bomb").rolls("bomb").rolls("landing");
+    this.state = advanceBy(this.state, rollsOfTheDeaths);
+    this.differentLetters = 2;
+    return this.tells(...afterADoubleKill());
   }
 
   #waitsForTheSecondLetter() {

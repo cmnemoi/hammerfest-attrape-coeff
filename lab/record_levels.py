@@ -45,15 +45,22 @@ WITHOUT_QUESTS = replace(
     name="hammerfest-deluxe-without-quests",
     families=tuple(sorted(FAMILIES_OF_A_NEW_ACCOUNT)),
 )
+LEVEL_AFTER_A_DOUBLE_KILL = 5
+"""Recorded again as if one bomb had killed two enemies in the level before."""
+MOST_ENEMIES_KILLED_AT_ONCE = 0
+"""The number of this statistic in the game."""
 STEPS_ON_THE_SPOT = [Hold("L", 1), Hold("R", 1)]
 """Igor rolls the dice when he is bored."""
 
 
-def record_level(level: int, contree: game_files.Contree = game_files.HAMMERFEST_DELUXE) -> dict:
+def record_level(
+    level: int, contree: game_files.Contree = game_files.HAMMERFEST_DELUXE, *, enemies_killed_at_once: int = 1
+) -> dict:
     files = prepare_in_low_detail(contree)
     with RealGame(files, watched=WATCHED, time_of_the_first_roll=TIMES_OF_THE_FIRST_ROLL[level]) as game:
         beginning = game.play(game.beginning, [Hold("", FRAMES_BEFORE_THE_GAME)]).end
-        arrival = game.call(beginning, f"{GAME}::goto", level)
+        before = game.call(beginning, f"{GAME}::statsMan::write", MOST_ENEMIES_KILLED_AT_ONCE, enemies_killed_at_once)
+        arrival = game.call(before, f"{GAME}::goto", level)
         pictures = game.play(arrival, STEPS_ON_THE_SPOT * (SECONDS * 20)).pictures
     return _describe(level, arrival.picture, pictures)
 
@@ -114,4 +121,8 @@ if __name__ == "__main__":
     RECORDINGS.mkdir(parents=True, exist_ok=True)
     for level in SILENT_LEVELS:
         _write(record_level(level), f"level_{level}")
+    _write(
+        record_level(LEVEL_AFTER_A_DOUBLE_KILL, enemies_killed_at_once=2),
+        f"level_{LEVEL_AFTER_A_DOUBLE_KILL}_after_a_double_kill",
+    )
     _write(record_level(LEVEL_WITHOUT_QUESTS, WITHOUT_QUESTS), f"level_{LEVEL_WITHOUT_QUESTS}_without_quests")

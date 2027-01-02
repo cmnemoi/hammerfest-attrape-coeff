@@ -24,6 +24,11 @@ export const COSTS = {
   igorFell: always(1),
   /** The fireball only rolls the dice when Igor dies: it explodes, and the screen shakes for 40 frames. */
   deathWithTheFireball: { rolls: 159, chances: Chances.among([[143, 1], [147, 1], [151, 4], [155, 14], [159, 60], [163, 14], [167, 6]]) },
+  /**
+   * Less than two deaths, when one bomb killed both enemies: the screen only shakes once when they die together. We measured
+   * 4 rolls for each of the frames between them, 13 at most.
+   */
+  doubleKill: { rolls: 0, chances: Chances.among([[0, 13], ...Array.from({ length: 13 }, (_, frame) => [-50 + 4 * frame, 1])]) },
   /** The letters that fell before the player wanted to show the next ones. */
   moreLetters: { rolls: 0, chances: Chances.among([[0, 6], [1, 3], [2, 1]].map(([letters, chance]) => [letters * ROLLS_OF_A_FALL, chance])) },
   /** The player does not know any more what happened. */

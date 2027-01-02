@@ -61,7 +61,7 @@ const BOREDOM_BETWEEN_LETTERS = Chances.among([[0, 9], [1, 1]]);
  *
  * `moreLetters` when the player wants to show as many letters as they can, until `enoughLetters`.
  *
- * `doubleKill` when one bomb killed two enemies: the next level then has two different letters, and other draws.
+ * `doubleKill` after their deaths, when one bomb killed two enemies: the next level then has two different letters.
  *
  * `game.findings` has the chances that the searches found, by the key of their request. `game.asksForPlaces` when the
  * player accepted to show where the first letters land.
@@ -105,6 +105,8 @@ function startAt(level, { levels }) {
   return {
     level,
     enemies: levels[level].enemies,
+    /** One, unless the same bomb killed several enemies in the level before. The player cannot tell which one was drawn first. */
+    differentLetters: 1,
     falls: [],
     isLate: false,
     /** What Igor did with the effect object: "untouched", "taken", or "left" when the player does not want it. */
@@ -187,7 +189,7 @@ const CHANGES = {
   flight: (situation, { count }) => located({ ...situation, rolled: situation.rolled.plus(countedInTheAir(count)) }),
   effectTaken: (situation) => ({ ...situation, effectObject: "taken" }),
   effectLeft: (situation) => ({ ...situation, effectObject: "left" }),
-  doubleKill: (situation) => ({ ...situation, isNextLevelStrange: true }),
+  doubleKill: (situation, { type }, game) => ({ ...afterRolls(situation, type, game), hasKilledTwoAtOnce: true }),
   deathWithTheFireball: (situation, _event, game) => afterADeath(situation, game),
   aboutBombs: (situation, { count }, game) => afterAboutSomeBombs(situation, count, game),
   uncountedFight: (situation, { type }, game) => afterAnUncountedFight(afterRolls(situation, type, game)),
@@ -335,13 +337,14 @@ function throughTheStars(situation, level) {
 
 function afterADeparture(situation, game) {
   const level = situation.level + 1;
-  if (situation.isNextLevelStrange) return withNothingToSee(startAt(level, game));
+  if (situation.hasKilledTwoAtOnce && isBlind(situation)) return { ...withNothingToSee(startAt(level, game)), request: situation.request };
   if (situation.request && situation.phase === "searching") return { ...startAt(level, game), request: situation.request };
   if (isBlind(situation)) return { ...startAt(level, game), before: memoryOf(situation) };
   const { phase, arrivals, dice, rolled, isSure } = situation;
   return arrived(
     {
       ...startAt(level, game),
+      ...(situation.hasKilledTwoAtOnce ? { differentLetters: 2, asked: ["letter"] } : {}),
       phase: "arrived",
       hasSeenAClue: false,
       departures: phase === "arrived" ? chancesAfter(arrivals) : dice,
@@ -395,14 +398,14 @@ function withTheLikeliestDepartures(situation) {
   return { ...situation, departures: situation.departures.narrowedTo(MOST_DEPARTURES_WITHOUT_A_CLUE) };
 }
 
-function arrivalsThatFit({ level, departures, rollsToArrive, sighting }, { levels, stock }) {
+function arrivalsThatFit({ level, departures, rollsToArrive, sighting, differentLetters }, { levels, stock }) {
   const rolls = fewestFirst(rollsToArrive);
-  const seemsRight = glanceAt(sighting, stock);
+  const seemsRight = differentLetters === 1 ? glanceAt(sighting, stock) : () => true;
   const arrivals = new Map();
   const arriveFrom = (beforeTheEntry, chance) => {
     if (!seemsRight(beforeTheEntry)) return;
     const dice = new Dice(beforeTheEntry);
-    const drawn = enterLevel(dice, levels[level], stock);
+    const drawn = enterLevel(dice, levels[level], stock, differentLetters);
     if (!agrees(sighting, drawn)) return;
     arrivals.set(dice.state, { beforeTheEntry, state: dice.state, drawn, chance: chance + (arrivals.get(dice.state)?.chance ?? 0) });
   };

@@ -109,6 +109,13 @@ For an account with each quest done, one entry in 861 gives an effect of coeffic
 
 A level has as many different letters as the most enemies that one bomb killed in the level before, according to [Hamm4all](https://hamm4all.net/rules/letters). When each bomb kills one enemy, all the letters of the next level are the same.
 
+A frozen enemy that slides into another one kills it with the same bomb. Both deaths then count for one bomb. We checked in the real game what it changes:
+
+- The entry of the next level draws two different letters before the objects: one more roll, and another one each time the game draws the same letter again. Each letter that falls still rolls the dice 3 times.
+- The screen shakes once when both enemies die together. The two deaths roll the dice 58 to 100 times, by steps of 4.
+
+The tool knows this, so it keeps the seed when the player says that both enemies died of the same bomb.
+
 ## Where a letter lands
 
 The first roll is a row among 25, the second a column among 20. The letter then goes down to the first platform, and comes back from the top if there is none.

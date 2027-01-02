@@ -34,13 +34,24 @@ test("bombs that a player forgot in level 2 do not hide the dice", () => {
   assert.ok(player.situation.arrivals.some(({ state }) => state === player.stateAfterTheEntry));
 });
 
-test("two enemies killed by one bomb make the next level useless, and we start again after it", () => {
-  const player = whoKnowsTheDice().fights().tells({ type: "doubleKill" }).leavesAfter(0);
+test("two enemies killed by one bomb make the next level useless during a search", () => {
+  const player = new Player(start()).fights().tells({ type: "doubleKill" }).leavesAfter(0);
   assert.equal(player.step.kind, "kill");
   player.leavesAfter(0);
   assert.equal(player.step.kind, "effect");
   assert.equal(player.situation.before, null);
 });
+
+for (const rollsOfTheDeaths of [58, 62, 74, 98, 100]) {
+  test(`two enemies killed by one bomb do not hide the dice that the tool knows (${rollsOfTheDeaths} rolls)`, () => {
+    const isBeforeTwoEnemies = ({ situation }) => situation.phase === "following" && situation.enemies === 2;
+    const player = new Player(start(), PRECISE).obeysUntil(isBeforeTwoEnemies).killsTwoAtOnce({ rollsOfTheDeaths }).leavesAfter(0);
+    assert.deepEqual(player.situation.asked, ["letter"]);
+    while (player.step.kind !== "kill" && player.step.kind !== "promise") player.obeys();
+    assert.ok(player.situation.hasFoundTheSeed);
+    assert.equal(player.situation.state, player.state);
+  });
+}
 
 test("each bomb, landing and death moves the dice", () => {
   const player = whoKnowsTheDice().does("bomb").does("bomb").does("landing").does("death");

@@ -5,9 +5,12 @@ const PLACES_FOR_AN_OBJECT = 1;
 const DIRECTIONS = 2;
 const PLAYERS = 1;
 
-/** Rolls the dice like the first frame of a level, and tells what will appear there. */
-export function enterLevel(dice, level, stock) {
-  const letter = stock.letters.drawnAt(dice.roll(stock.letters.total)).id;
+/**
+ * Rolls the dice like the first frame of a level, and tells what will appear there. A level has as many different letters as
+ * the most enemies that one bomb killed in the level before.
+ */
+export function enterLevel(dice, level, stock, differentLetters = 1) {
+  const [letter] = drawDifferentLetters(dice, stock.letters, differentLetters);
   dice.roll(PLACES_FOR_AN_OBJECT);
   const effect = stock.effects.drawnAt(dice.roll(stock.effects.total)).id;
   dice.roll(PLACES_FOR_AN_OBJECT);
@@ -17,6 +20,13 @@ export function enterLevel(dice, level, stock) {
     dice.roll(PLAYERS);
   }
   return { letter, effect, points };
+}
+
+/** The game draws again when it already has the letter. */
+function drawDifferentLetters(dice, letters, count) {
+  const drawn = new Set();
+  while (drawn.size < count) drawn.add(letters.drawnAt(dice.roll(letters.total)).id);
+  return [...drawn];
 }
 
 /** A clue that is null is unknown. */

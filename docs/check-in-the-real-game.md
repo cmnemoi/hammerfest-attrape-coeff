@@ -24,6 +24,8 @@ With `--places`, the robot also shows where each letter of level 2 lands. This i
 mise run prove --places 21 22
 ```
 
+With `--both-at-once`, two enemies always die as if one bomb had killed them. The tool must still know the seed in the next level.
+
 To check the advanced mode, add `--want` with the number of an object. The numbers are in `site/domain/catalogue.js`. The robot follows the whole plan, with the black lamp and the flight if it needs them:
 
 ```console

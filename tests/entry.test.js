@@ -14,6 +14,14 @@ test("a player who did no quest draws other objects with the same dice", () => {
   assert.notDeepEqual(enterLevel(new Dice(game.beforeTheEntry), game.level, completeStock), game.sighting);
 });
 
+test("a level has two different letters after one bomb killed two enemies", () => {
+  const game = gameAt(5, { player: "_after_a_double_kill" });
+  const dice = new Dice(game.beforeTheEntry);
+  const { effect, points } = enterLevel(dice, game.level, completeStock, 2);
+  assert.deepEqual({ effect, points }, { effect: game.sighting.effect, points: game.sighting.points });
+  assert.equal(dice.state, game.afterTheEntry);
+});
+
 for (const number of SILENT_LEVELS) {
   test(`the dice before level ${number} tell its letter and its objects`, () => {
     const game = gameAt(number);
